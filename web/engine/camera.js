@@ -1,6 +1,7 @@
 // 카메라는 숫자 표다. 슬라이더, 말, AI가 모두 같은 숫자를 바꾼다.
 // key: { at 0~1, distance m, azimuth °(0은 +Z쪽, 90은 +X쪽), elevation °(+는 위에서 내려다봄), lens mm, roll °, aim [x,y,z] }
 import { THREE, add, clamp, curve, len, lerp, mix, rad, sub } from './math.js';
+import { shown } from './seen.js';
 
 export const DEFAULT = { at: 0, distance: 6, azimuth: 0, elevation: 8, lens: 35, roll: 0, aim: [0, 0, 0] };
 const FIELDS = ['distance', 'azimuth', 'elevation', 'lens', 'roll'];
@@ -94,34 +95,22 @@ function reading(film, shot) {
   return [w, m];
 }
 /** 렌즈, 화각, 거리, 높이, 초점 깊이까지 숫자로 적은 영문. 영상 모델에 카메라 값을 그대로 전할 때 쓴다. a, b는 보여 줄 구간(초). */
-export function optics(film, shot, a = shot.start, b = shot.end) {
+export function optics(gl, film, shot, a = shot.start, b = shot.end) {
   a = Math.max(a, shot.start); b = Math.min(b, shot.end) - 1 / film.fps; const at = t => film.camera(t), p = at(a), q = at(Math.max(a, b)), [w, m] = reading(film, shot), r = v => +v.toFixed(v < 10 ? 1 : 0), fov = l => Math.round(2 * Math.atan(18 / l) * 180 / Math.PI);
-  const both = (x, y, near, f) => Math.abs(x - y) > near ? `${f(x)} to ${f(y)}` : f(x), near = shown(film, shot, a), close = shown(film, shot, Math.max(a, b)), out = [`${both(p.lens, q.lens, 2, v => `${Math.round(v)}mm`)} full-frame lens (${both(fov(p.lens), fov(q.lens), 2, v => `${v}°`)} horizontal field of view)`, w[0], w[2]];
+  const both = (x, y, near, f) => Math.abs(x - y) > near ? `${f(x)} to ${f(y)}` : f(x), near = shown(gl, film, shot, a), close = shown(gl, film, shot, Math.max(a, b)), out = [`${both(p.lens, q.lens, 2, v => `${Math.round(v)}mm`)} full-frame lens (${both(fov(p.lens), fov(q.lens), 2, v => `${v}°`)} horizontal field of view)`, w[0], w[2]];
   const up = c => c.eye[1] - c.look[1], side = v => Math.abs(v) < .3 ? 'level with the subject' : `${r(Math.abs(v))} m ${v < 0 ? 'below' : 'above'} the subject`; out.push(`camera ${both(up(p), up(q), .6, side)}`); out.push(`${both(near.d, close.d, Math.max(.4, near.d * .1), v => `${r(v)} m`)} from the subject`, ...m);
   let trip = 0, last = p.eye; for (let i = 1; i <= 12; i++) { const e = at(a + (b - a) * i / 12).eye; trip += len(sub(e, last)); last = e; } if (trip < .05 && !m.length) out.push('locked-off camera'); else if (trip > 1) out.push(`camera travels about ${r(trip)} m`);
   // 초점이 맞는 앞뒤 폭. 35mm 필름의 착란원 0.03mm 기준
   const d = p.focus, H = p.lens ** 2 / (p.fstop * .03) / 1000, width = d < H ? 2 * d * d * H / (H * H - d * d) : Infinity; out.push(`f/${r(p.fstop)}, ${width < d * .35 ? 'shallow depth of field with a soft background' : width < d * 2 ? 'moderate depth of field' : 'deep focus'}`);
   return out.join(', ');
 }
-/** 카메라가 실제로 보여 주는 것. 컷에 정해 둔 대상이 화면 밖이거나 엉뚱하게 멀면, 화면 가운데에 가깝고 바라보는 거리와 비슷한 인물이나 탈것을 고른다. 사람은 가슴이 잘려도 머리가 보이면 보이는 것이다. */
-function shown(film, shot, t) {
-  const c = film.camera(t), cam = new THREE.PerspectiveCamera(), gaze = len(sub(c.look, c.eye)); apply(cam, c, film.width / film.height); cam.updateMatrixWorld(true);
-  const spot = p => { const v = new THREE.Vector3(...p).project(cam); return { x: v.x * .5 + .5, y: .5 - v.y * .5, in: v.z < 1 && v.z > -1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 }; };
-  const see = (at, a) => {
-    const tall = a?.def.kind === 'person' ? (a.def.height ?? 1.75) * (typeof a.scale === 'number' ? a.scale : 1) : 0, seen = [at, ...(tall ? [add(at, [0, tall * .16, 0])] : [])].map(spot).filter(p => p.in), d = len(sub(at, c.eye)); if (!seen.length) return null;
-    const x = seen.reduce((n, p) => n + p.x, 0) / seen.length, y = seen.reduce((n, p) => n + p.y, 0) / seen.length; return { a, d, x, y, miss: Math.hypot(x - .5, y - .5) + Math.abs(Math.log(d / gaze)) + (a?.def.kind === 'vehicle' ? .25 : 0) };
-  };
-  const id = shot.camera.target, own = see(film.target(id, t), typeof id === 'string' ? film.byId.get(id) : null); if (own && own.miss < .8) return { c, ...own };
-  const best = film.actors.filter(a => a.def && a.def.kind !== 'prop' && !(a.show && !a.show.some(([x, y]) => t >= x && t < y))).map(a => see(film.target(a.id, t), a)).filter(Boolean).sort((p, q) => p.miss - q.miss)[0];
-  return best && best.miss < 1.3 ? { c, ...best } : { c, d: gaze, x: .5, y: .5, empty: true };
-}
 /** 참고 영상을 못 받는 모델에게 줄 글. 시각마다 카메라가 어디 있고 대상이 화면 어디에 얼마나 크게 보이는지. 시각은 zero부터 잰 초. */
-export function beats(film, shot, a, b, zero = a) {
+export function beats(gl, film, shot, a, b, zero = a) {
   a = Math.max(a, shot.start); b = Math.min(b, shot.end) - 1 / film.fps; const n = clamp(Math.ceil((b - a) / 1.2) + 1, 2, 5), aspect = film.width / film.height, r = v => +v.toFixed(1);
   let first; const say = Array.from({ length: n }, (_, i) => {
-    const t = a + (b - a) * i / (n - 1), { c, x, y, d, a: seen, empty } = shown(film, shot, t), tall = 1.75 / (d * 36 / c.lens / aspect);
-    const person = seen?.def.kind === 'person'; if (person) first ??= seen.id;
-    const where = empty ? 'framing the space ahead' : `${seen?.def.kind === 'vehicle' ? 'the vehicle' : person && seen.id !== first ? 'another figure' : 'the subject'} is ${x < .4 ? 'left of center' : x > .6 ? 'right of center' : 'centered'}${y < .35 ? ', high in frame' : y > .65 ? ', low in frame' : ''}`;
+    const t = a + (b - a) * i / (n - 1), { c, x, y, d, who } = shown(gl, film, shot, t), ids = who.map(a => a.id).join(), tall = 1.75 / (d * 36 / c.lens / aspect);
+    if (who.some(a => a.def.kind === 'person')) first ??= ids;
+    const where = !who.length ? 'framing the space ahead' : `${who.every(a => a.def.kind === 'vehicle') ? 'the vehicle' : first && ids !== first ? 'another figure' : 'the subject'} is ${x < .4 ? 'left of center' : x > .6 ? 'right of center' : 'centered'}${y < .28 ? ', high in frame' : y > .74 ? ', low in frame' : ''}`;
     return `${r(t - zero)}s ${Math.round(c.lens)}mm, ${r(d)} m away, ${where}; a standing person there would fill about ${Math.min(200, Math.round(tall * 20) * 5)}% of the frame height`;
   });
   return say.join('; ');

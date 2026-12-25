@@ -185,7 +185,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); veil.renderOrder = 1e6; veil.position.z = -.1; veil.scale.set(9, 9, 1); veil.raycast = () => {}; veil.visible = false; veil.userData.veil = true; f.veil = veil; f.cam.add(veil); S.add(f.cam);
   /** 컷의 처음과 끝을 검은 화면으로 잇는다. */
   const dark = (s, t) => { const i = s.fade?.in ?? 0, o = s.fade?.out ?? 0; return clamp(1 - Math.min(i ? (t - s.start) / i : 1, o ? (s.end - 1 / fps - t) / o : 1), 0, 1); };
-  f.pose = t => { const c = f.camera(t), k = dark(f.shotOf(t), t); veil.visible = k > .001; veil.material.opacity = k; apply(f.cam, c, width / height); f.poseWorld(t); f.light(c.look, len(sub(c.look, c.eye))); return c; };
+  f.pose = t => { f.now = t; const c = f.camera(t), k = dark(f.shotOf(t), t); veil.visible = k > .001; veil.material.opacity = k; apply(f.cam, c, width / height); f.poseWorld(t); f.light(c.look, len(sub(c.look, c.eye))); return c; };
   f.dispose = () => S.traverse(o => { for (let p = o; p; p = p.parent) if (p.userData.shared) return; /* 모델은 여러 장면이 함께 쓴다 */ o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } o.shadow?.map?.dispose(); });
   return f;
 }

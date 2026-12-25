@@ -51,7 +51,7 @@ function cast(p, v) {
 const framed = v => !v.m.video && v.extra.some(e => e.role !== 'ref');
 function pack(p, v) {
   if (framed(v)) v = { ...v, refs: [], extra: v.extra.filter(e => e.role !== 'ref') };
-  const { list, picked } = cast(p, v), many = p.shots.length > 1, lens = v.optics ? `Camera${many ? ' per shot' : ''}: ${p.shots.map((s, i) => `${many ? `Shot ${i + 1}: ` : ''}${optics(A.film, s, p.from, p.to)}${v.video ? '' : `. Framing over time: ${beats(A.film, s, p.from, p.to, p.from)}`}`).join('; ')}.` : '', refs = v.extra.filter(e => e.role === 'ref'), body = v.body ?? write(p);
+  const { list, picked } = cast(p, v), many = p.shots.length > 1, lens = v.optics ? `Camera${many ? ' per shot' : ''}: ${p.shots.map((s, i) => `${many ? `Shot ${i + 1}: ` : ''}${optics(A.gl, A.film, s, p.from, p.to)}${v.video ? '' : `. Framing over time: ${beats(A.gl, A.film, s, p.from, p.to, p.from)}`}`).join('; ')}.` : '', refs = v.extra.filter(e => e.role === 'ref'), body = v.body ?? write(p);
   const says = refs.map((e, i) => { const me = CALL.image(picked.length + i + 1), t = e.at != null && e.at !== '' ? ` at about ${num(e.at)} s` : ''; return `${me} shows ${e.note ? `${e.note}${t}` : t ? `the finished look${t}` : 'the finished look and characters'}.`; });
   if (refs.length) says.push('Take the characters, colors, textures and light from these images; they are not frames to cut to.');
   return { list, picked, body, lens, prompt: [v.video && VIDEO(), ...says, resolve(body, list, picked, { byImage: true }), lens, FINISH[v.finish]?.[1]].filter(Boolean).join(' '), images: [...picked.map(q => ({ file: q.file, key: q.key, role: 'ref' })), ...v.extra] };

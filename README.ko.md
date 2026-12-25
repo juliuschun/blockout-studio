@@ -98,6 +98,7 @@
 | 아이콘 | `web/icons.js` |
 | 작품 목록과 새 작품 | `web/films.js` |
 | 소리와 원본 영상 | `web/sound.js`(재생, 타임라인), `server/media.py`(가져오기, 내보낼 때 섞기) |
+| 화면에 실제로 보이는 대상 세기 | `web/engine/seen.js` |
 | AI 영상(견적, 만들기, 받기, 비교) | `web/takes.js`, `server/takes.py`. 모델 목록은 두 파일에 함께 적는다. 시험은 `tests/fake_higgsfield.py`로 해서 크레딧이 들지 않는다. 카메라 값을 글로 바꾸는 곳은 `web/engine/camera.js`의 `optics`, `beats` |
 | 참고 이미지 칸, 이름표, `@Image1` 같은 문법 | `web/refs.js`. 칸 이름은 `server/check.py`의 `SLOTS`와 함께 |
 | 운동선수 몸과 공 | `web/engine/athlete.js`, `web/engine/ball.js`. 배우의 `joints`, `ball`. 견본은 `films/sunset-court` |
