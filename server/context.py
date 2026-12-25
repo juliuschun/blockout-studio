@@ -38,8 +38,9 @@ def scene(w, sid, moment=None):
     for k in s.get('shots', []):   # 카메라가 보는 대상은 화면 밖이어도 넣는다
         if k['id'] in shots: t = k['camera'].get('target'); ids |= {x for x in (t if isinstance(t, list) else [t]) if isinstance(x, str)}
     ids |= {k['ride'] for x in s.get('actors', []) if x['id'] in ids for k in x.get('keys') or [] if k.get('ride')}
-    out = {k: v for k, v in s.items() if k not in ('actors', 'overrides', 'events', 'shots', 'details')}
+    out = {k: v for k, v in s.items() if k not in ('actors', 'overrides', 'events', 'shots', 'details', 'poses')}
     out['actors'] = [x for x in s.get('actors', []) if x['id'] in ids]
+    if s.get('poses'): used = {k.get('pose') for x in out['actors'] for k in x.get('keys') or []}; out['poses'] = [p for p in s['poses'] if p['id'] in used]
     out['overrides'] = {k: v for k, v in (s.get('overrides') or {}).items() if k.split('#')[0] in ids}
     near = lambda e: a - 1 <= e['t'] <= b + 1 or e.get('target') in ids
     out['events'] = [e for e in s.get('events') or [] if near(e)]

@@ -230,7 +230,7 @@ def apply(doc, rest, kind, value, path):
         k = find(node, key, path)
         if isinstance(node, dict) and k not in node:
             if kind == 'remove': return
-            node[k] = [] if k in ('actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'details', 'looks') else {}
+            node[k] = [] if k in ('actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'details', 'looks', 'poses') else {}
         node = node[k]
     key = rest[-1]; k = None if key == '+' and isinstance(node, list) else find(node, key, path, append=kind == 'set')
     if kind == 'remove': node.pop(k, None) if isinstance(node, dict) else node.pop(k); return

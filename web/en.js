@@ -1010,7 +1010,7 @@ export const EN = {
   '이 씬에서 숨기기': 'Hide in this scene',
   '{0} 숨기기': 'Hide {0}',
   '{0}초부터 어떤 자세인가요?': 'Which pose from {0}s?',
-  '다른 자세': 'More poses',
+  '다른 자세': 'More poses', '이 씬에서 만든 자세': 'Poses made in this scene',
   '어디로 움직이나요?': 'Where does it move?',
   '시각을 누르면 그 순간으로 갑니다. 자유 시점에서 끌면 그 순간의 자리가 바뀝니다.': 'Click a time to jump to it. Drag in free view to change the position at that moment.',
   '재생 위치를 옮겨 자리를 저장한 뒤, 자유 시점에서 끌어 옮기면 그 사이를 움직입니다.': 'Move the playhead and save a position, then drag in free view. It moves between the two.',

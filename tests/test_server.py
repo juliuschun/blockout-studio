@@ -169,6 +169,15 @@ class Details(Base):
         for x in (dict(end=.5), dict(of='ghost'), dict(part='x'), dict(hide='legs'), dict(of=None), dict(t=None), dict(text='x' * 601)):
             with self.subTest(x), self.assertRaises(Refused): self.s.commit([dict(op='set', path=P + '/z', value={**one, **x})], 'b')
 
+class Poses(Base):
+    def test_poses_made_in_a_scene(self):
+        P = 'scene/chase/poses'; key = dict(op='set', path='scene/chase/actors/red/keys/0/pose', value='rail'); self.assertRaises(Refused, self.s.commit, [key], 'a')
+        self.s.commit([dict(op='set', path=P + '/rail', value=dict(name='난간 잡기', lean=9, shoulder=[32, 32], armx=[10, -10])), key], 'b')
+        for x in (dict(lean='a'), dict(shoulder=5), dict(armx=[1, 999]), dict(wing=1)):
+            with self.subTest(x), self.assertRaises(Refused): self.s.commit([dict(op='set', path=P + '/z', value=x)], 'c')
+        with self.assertRaises(Refused): self.s.commit([dict(op='set', path=P + '/sit', value=dict(lean=1))], 'd')
+        with self.assertRaises(Refused): self.s.commit([dict(op='remove', path=P + '/rail')], 'e')
+
 class Takes(Base):
     """AI 영상. 가짜 힉스필드(tests/fake_higgsfield.py)로 시험하므로 크레딧이 들지 않는다."""
     def setUp(self):

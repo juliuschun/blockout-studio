@@ -156,6 +156,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   };
 
   // 디테일을 글로만 적기로 한 것은 그동안 그리지 않는다. 틀린 손이나 불꽃 도형을 영상 모델이 따라 하지 않게 한다. all은 배우를 통째로, arms는 팔만
+  const own = Object.fromEntries((scene.poses ?? []).map(p => [p.id, p])); // 이 씬에서 값으로 만든 자세
   const omit = kind => (scene.details ?? []).filter(d => d.hide === kind), cut = { all: omit('all'), arms: omit('arms') }, off = (kind, id, t) => cut[kind].some(d => d.of === id && t >= d.t - 1e-6 && t < d.end - 1e-6);
 
   f.poseWorld = t => {
@@ -183,7 +184,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
         if (a.rig.flyer) { a.group.quaternion.identity(); a.rig.play(a, t, { film: f, look, foe: a.foe ? (f.hits.length ? f.foeOf(a, f.warp(t)) : f.target(a.foe, t)) : null }); continue; }
         if (a.rig.play) { a.rig.play(a, t, { look, hands: handsOf(a, t) }); continue; }
         const gone = p.physical, sp = gone || p.riding ? 0 : a.track.speed(t);
-        a.rig.pose(gone ? poseAt([{ t: -9, pose: 'fall' }], t) : poseAt(a.poses, t), { t, speed: sp, phase: a.track.phase(t), lift, air, look, seed: a.seed, clips: gone || p.riding ? null : a.clips?.(t) });
+        a.rig.pose(gone ? poseAt([{ t: -9, pose: 'fall' }], t) : poseAt(a.poses, t, own), { t, speed: sp, phase: a.track.phase(t), lift, air, look, seed: a.seed, clips: gone || p.riding ? null : a.clips?.(t) });
       }
       if (a.spin) a.spin(t);
       if (a.roll) {

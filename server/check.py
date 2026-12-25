@@ -17,8 +17,11 @@ IMAGE, TAG, ELEMENT = re.compile(r'^[a-z0-9-]{1,41}/[0-9a-z-]{1,40}\.(png|jpg|we
 LANGS = ('ko', 'en', 'ja', 'zh', 'es', 'fr', 'de', 'pt', 'hi')   # web/script.js의 LANG와 같아야 한다
 STATUS = ('draft', 'review', 'locked')
 
+JOINTS = dict(lean=90, pitch=180, thigh=180, knee=180, shoulder=360, elbow=180, spread=90, head=90, armx=360, army=360, legs=60, twist=180, tilt=90, sink=.3)   # web/engine/people.js의 base와 같아야 한다
+PAIRS = ('thigh', 'knee', 'shoulder', 'elbow', 'armx', 'army')
+
 class V:
-    def __init__(self): self.errors = []
+    def __init__(self): self.errors, self.own = [], []
     def bad(self, where, why): self.errors.append(f'{where}: {why}')
     def num(self, w, x, lo=-1e5, hi=1e5, need=False):
         if x is None and not need: return
@@ -126,7 +129,7 @@ class V:
     def actor(self, w, a, world, names=None):
         if 'parts' in a: self.parts(w + '/parts', a['parts'])
         elif a.get('asset') not in world['assets']: self.bad(w, f'보관함에 "{a.get("asset")}" 자산이 없습니다')
-        self.vec(w + '/pos', a.get('pos')); self.num(w + '/yaw', a.get('yaw'), -7200, 7200); self.color(w + '/color', a.get('color')); self.physics(w + '/physics', a.get('physics')); self.one(w + '/pose', a.get('pose'), POSES)
+        self.vec(w + '/pos', a.get('pos')); self.num(w + '/yaw', a.get('yaw'), -7200, 7200); self.color(w + '/color', a.get('color')); self.physics(w + '/physics', a.get('physics')); self.one(w + '/pose', a.get('pose'), POSES + self.own)
         s = a.get('scale')
         if isinstance(s, list): self.vec(w + '/scale', s, lo=.01, hi=200)
         else: self.num(w + '/scale', s, .01, 200)
@@ -153,7 +156,7 @@ class V:
             if m.get('use') not in have: self.bad(q + '/use', f'동작 "{m.get("use")}"이(가) 없습니다. 있는 것: {", ".join(have)}')
             if isinstance(m.get('until'), (int, float)) and isinstance(m.get('t'), (int, float)) and m['until'] <= m['t']: self.bad(q + '/until', '시작보다 뒤여야 합니다')
         for i, k in enumerate(self.items(w + '/keys', a.get('keys'))):
-            q = f'{w}/keys/{i}'; self.num(q + '/t', k.get('t'), 0, 600, True); self.vec(q + '/pos', k.get('pos')); self.num(q + '/yaw', k.get('yaw'), -7200, 7200); self.one(q + '/pose', k.get('pose'), POSES)
+            q = f'{w}/keys/{i}'; self.num(q + '/t', k.get('t'), 0, 600, True); self.vec(q + '/pos', k.get('pos')); self.num(q + '/yaw', k.get('yaw'), -7200, 7200); self.one(q + '/pose', k.get('pose'), POSES + self.own)
             if isinstance(k.get('t'), (int, float)):
                 if k['t'] - last < .02: self.bad(q, f'키 시각이 앞 키와 겹칩니다 ({k["t"]}초)')
                 last = k['t']
@@ -248,7 +251,20 @@ class V:
             if names is not None and x.split('#')[0] not in names: self.bad(w, f'"{x}"이(가) 장면에 없습니다')
         elif isinstance(x, list) and x and all(isinstance(v, str) for v in x): [self.target(w, v, names) for v in x]
         else: self.vec(w, x, True)
+    def poses(self, w, xs):
+        """이 씬에서 값으로 만든 자세. 배우의 키가 id로 부른다."""
+        self.ids(w, xs); self.own = [x['id'] for x in xs if isinstance(x.get('id'), str)]
+        for x in xs:
+            q = f'{w}/{x.get("id")}'; self.text(q + '/name', x.get('name'), 60); self.num(q + '/hip', x.get('hip'), 0, 1.5)
+            if x.get('id') in POSES: self.bad(q, '기본 자세와 다른 이름을 쓰세요')
+            for k, v in x.items():
+                if k in ('id', 'name', 'hip'): continue
+                if k not in JOINTS: self.bad(f'{q}/{k}', f'쓸 수 있는 값: name hip {" ".join(JOINTS)}')
+                elif k not in PAIRS: self.num(f'{q}/{k}', v, -JOINTS[k], JOINTS[k], True)
+                elif not isinstance(v, list) or len(v) != 2: self.bad(f'{q}/{k}', '[왼쪽, 오른쪽] 숫자 두 개가 필요합니다')
+                else: [self.num(f'{q}/{k}', n, -JOINTS[k], JOINTS[k], True) for n in v]
     def scene(self, w, s, world):
+        self.poses(w + '/poses', self.items(w + '/poses', s.get('poses')))
         self.text(w + '/title', s.get('title'), 120); self.text(w + '/memo', s.get('memo'), 600); self.light(w + '/light', s.get('light')); self.num(w + '/gravity', s.get('gravity'), -60, 20)
         st = world['sets'].get(s.get('set'))
         if st is None: self.bad(w + '/set', f'세트 "{s.get("set")}"이(가) 없습니다')

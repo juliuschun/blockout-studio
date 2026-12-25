@@ -24,10 +24,10 @@ export function shotPic(s, t, cls) {
   }, cls);
 }
 /** 자산 하나의 모습. pose를 주면 그 자세. */
-export function assetPic(def, { color, pose, motion, cls = '' } = {}) {
-  return pic(`a|${JSON.stringify([def, color, pose, motion, S.film.figures])}`, async () => {
+export function assetPic(def, { color, pose, own, motion, cls = '' } = {}) {
+  return pic(`a|${JSON.stringify([def, color, pose, motion, S.film.figures, own])}`, async () => {
     const [l, tall, w] = extent(def), person = def.kind === 'person', low = ['lie', 'prone', 'sit-floor', 'crawl'].includes(pose), size = motion ? 2.7 : person ? (low ? 1.9 : pose === 'hands-up' ? 2.6 : 1.95) : Math.max(tall + .32 * Math.hypot(l, w), Math.hypot(l, w) * .78, .2), a = { ...clone(def), color: color ?? def.color, id: 'x' };
-    const f = await compile({ id: 'pic', set: 'p', actors: [{ id: 'a', asset: 'x', ...(pose ? { keys: [{ t: 0, pos: [0, 0, 0], yaw: 0, pose }] } : {}), ...(motion ? { motions: [{ t: 0, use: motion }] } : {}) }], shots: [{ id: 's', end: motion ? 62 : 1, camera: { target: motion ? 'a' : [0, person ? (low ? .4 : pose === 'hands-up' ? 1.15 : .9) : tall / 2, 0], move: 'pan', keys: [{ at: 0, distance: distanceFor(size * 1.12, 50, 16 / 9), azimuth: person ? 62 : 40, elevation: person ? 6 : 18, lens: 50 }] } }] }, { sets: { p: { items: [], light: { preset: 'day' }, ground: { color: '#5a6068' } } }, assets: { x: a }, motions: S.motions }, { width: 16, height: 9, figures: S.film.figures });
+    const f = await compile({ id: 'pic', set: 'p', poses: own && [own], actors: [{ id: 'a', asset: 'x', ...(pose ? { keys: [{ t: 0, pos: [0, 0, 0], yaw: 0, pose }] } : {}), ...(motion ? { motions: [{ t: 0, use: motion }] } : {}) }], shots: [{ id: 's', end: motion ? 62 : 1, camera: { target: motion ? 'a' : [0, person ? (low ? .4 : pose === 'hands-up' ? 1.15 : .9) : tall / 2, 0], move: 'pan', keys: [{ at: 0, distance: distanceFor(size * 1.12, 50, 16 / 9), azimuth: person ? 62 : 40, elevation: person ? 6 : 18, lens: 50 }] } }] }, { sets: { p: { items: [], light: { preset: 'day' }, ground: { color: '#5a6068' } } }, assets: { x: a }, motions: S.motions }, { width: 16, height: 9, figures: S.film.figures });
     try { f.three.background.set('#5a6068'); f.three.fog = null; f.pose(motion ? Math.min(9, S.motions[motion].seconds * .42) : .5); A.gl.render(f.three, f.cam); const g = A.gl.domElement, c = document.createElement('canvas'), n = 120, side = g.height; c.width = c.height = n; c.getContext('2d').drawImage(g, (g.width - side) / 2, 0, side, side, 0, 0, n, n); return c.toDataURL('image/jpeg', .8); } finally { f.dispose(); paint(); }
   }, `square ${cls}`);
 }

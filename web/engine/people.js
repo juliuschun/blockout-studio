@@ -6,8 +6,9 @@ import { buildFlyer } from './flyer.js';
 import * as simple from './simple.js';
 
 // 각도는 도. thigh/shoulder +는 앞으로, knee -는 뒤로 접기, elbow +는 앞으로 접기, lean +는 앞으로 숙이기.
+// armx +는 팔을 왼쪽(-Z)으로 돌리기, army는 팔을 제 축으로 비틀기, legs +는 두 다리를 옆으로 벌리기, twist +는 상체를 오른쪽으로 돌리기, tilt는 옆으로 기울이기, sink는 고개를 어깨로 파묻기(m).
 // hip이 없으면 발이 바닥에 닿도록 엉덩이 높이를 다리에서 계산한다. hip은 키에 대한 비율.
-const base = { lean: 0, pitch: 0, thigh: [0, 0], knee: [0, 0], shoulder: [0, 0], elbow: [10, 10], spread: 6, head: 0, hip: null };
+const base = { lean: 0, pitch: 0, thigh: [0, 0], knee: [0, 0], shoulder: [0, 0], elbow: [10, 10], spread: 6, head: 0, hip: null, armx: [0, 0], army: [0, 0], legs: 0, twist: 0, tilt: 0, sink: 0 };
 export const POSES = {
   stand: {},
   sit: { hip: .27, thigh: [88, 88], knee: [-88, -88], shoulder: [22, 22], elbow: [45, 45] },
@@ -33,13 +34,14 @@ export const POSES = {
 const full = p => ({ ...base, ...p });
 const blend = (a, b, u) => { const o = {}; for (const k in base) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => lerp(v, b[k][i], u)) : k === 'hip' ? (u < 1 && a.hip === b.hip ? a.hip : [a.hip, b.hip, u]) : lerp(a[k], b[k], u); return o; };
 
-/** pose 키 목록에서 시각 t의 자세. 키 시각부터 .5초(또는 blend)에 걸쳐 바뀐다. */
-export function poseAt(keys, t) {
+/** pose 키 목록에서 시각 t의 자세. 키 시각부터 .5초(또는 blend)에 걸쳐 바뀐다. own은 이 씬에서 값으로 만든 자세(scene.poses). */
+export function poseAt(keys, t, own = {}) {
+  const named = n => full(own[n] ?? POSES[n]);
   let i = -1; while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
-  if (i < 0) return full(POSES[keys[0]?.pose ?? 'stand']);
-  const now = full(POSES[keys[i].pose]);
+  if (i < 0) return named(keys[0]?.pose ?? 'stand');
+  const now = named(keys[i].pose);
   if (i === 0) return now;
-  return blend(full(POSES[keys[i - 1].pose]), now, smooth((t - keys[i].t) / (keys[i].blend ?? .5)));
+  return blend(named(keys[i - 1].pose), now, smooth((t - keys[i].t) / (keys[i].blend ?? .5)));
 }
 
 export function stripes(color, u, v) {
@@ -102,15 +104,15 @@ export function buildPerson(asset, color, figures) {
       el[i] = Math.max(p.elbow[i], w * lerp(18, 88, run) * armFree);
       if (m.air > 0) { th[i] = lerp(th[i], i ? 62 : 18, m.air); kn[i] = lerp(kn[i], i ? -80 : -55, m.air); sh[i] = lerp(sh[i], i ? 40 : 70, m.air); }
       const breathe = Math.sin(m.t * 1.7 + (m.seed ?? 0)) * 1.2 * (1 - w);
-      j.thigh.rotation.set(rad(-j.s * p.spread * .35), 0, rad(th[i])); j.shin.rotation.z = rad(kn[i]);
+      j.thigh.rotation.set(rad(-j.s * (p.spread * .35 + p.legs)), 0, rad(th[i])); j.shin.rotation.z = rad(kn[i]);
       j.shoe.rotation.z = rad(clamp(-(th[i] + kn[i]) * .8, -35, 35));
-      j.arm.rotation.set(rad(-j.s * p.spread), 0, rad(sh[i] + breathe)); j.fore.rotation.z = rad(el[i]);
+      j.arm.rotation.set(rad(-j.s * p.spread + p.armx[i]), rad(p.army[i]), rad(sh[i] + breathe)); j.fore.rotation.z = rad(el[i]);
     });
     const ground = Math.max(reach(th[0], kn[0]), reach(th[1], kn[1]));
-    const h = x => x === null ? ground : x * H;
+    const h = x => x === null ? ground * Math.cos(rad(p.legs)) : x * H;
     root.position.y = m.lift + (Array.isArray(p.hip) ? lerp(h(p.hip[0]), h(p.hip[1]), p.hip[2]) : h(p.hip)) + (m.air ? 0 : w * run * Math.abs(Math.sin(m.phase)) * .05);
     root.rotation.z = -rad(p.pitch); spine.rotation.z = -rad(p.lean + w * lerp(3, 13, run));
-    spine.rotation.y = w * Math.sin(m.phase) * rad(8);
+    spine.rotation.y = w * Math.sin(m.phase) * rad(8) - rad(p.twist); spine.rotation.x = rad(p.tilt); neck.position.y = torso + .07 * k - p.sink * k;
     neck.rotation.set(0, -m.look[0], m.look[1] - spine.rotation.z * .7 - rad(p.head));
     // 실제 사람 동작: 관절마다 녹화된 회전으로 옮겨 간다(engine/motion.js)
     for (const { w, f } of m.clips ?? []) {
