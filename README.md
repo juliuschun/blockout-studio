@@ -154,4 +154,4 @@ To choose a model, set `STUDIO_CLAUDE_MODEL` or `STUDIO_CODEX_MODEL` before star
 - Motion data from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), created with funding from NSF EIA-0196217.
 - The striped figures shown with **Figures: Detailed** follow the look of Previz Dashboard. None of its 3D engine or interface code is used.
 
-No license has been chosen for this repository yet, so the usual copyright rules apply to its own code.
+This project is released under the [MIT License](LICENSE). Third-party parts keep their own licenses, listed above.
