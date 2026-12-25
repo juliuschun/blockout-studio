@@ -26,12 +26,12 @@ function count(gl, film, shot, t) {
   return new Map([...sum].map(([id, s]) => [film.actors[id - 1], { n: s.n / W / H, w: s.w / W / H, x: s.x / s.n, y: s.y / s.n }]));
 }
 
-/** 그 시각에 화면이 보여 주는 대상 { c 카메라, d 거리, x, y 화면 위치, who 배우들 }. 컷에 정해 둔 대상이 잘 보이면 그것, 아니면 화면을 가장 크게 채운 인물이나 탈것. 없으면 who가 비어 있다. */
+/** 그 시각에 화면이 보여 주는 대상 { c 카메라, d 거리, x, y 화면 위치, who 배우들 }. 컷에 정해 둔 대상이 잘 보이면 그것, 아니면 화면을 가장 크게 채운 인물이나 탈것. 없으면 who가 비어 있다. also는 정해 둔 대상보다 더 눈에 띄는 다른 배우. */
 export function shown(gl, film, shot, t) {
   const key = `${shot.id} ${t.toFixed(3)} ${JSON.stringify(shot.camera)}`, book = memo.get(film) ?? memo.set(film, new Map()).get(film); if (book.has(key)) return book.get(key);
   const see = count(gl, film, shot, t), held = film.forced; film.forced = shot; const c = film.camera(t); film.forced = held;
   const sight = (who, at, least) => { const s = who.map(a => see.get(a)).filter(Boolean), n = s.reduce((v, p) => v + p.n, 0); return n < least ? null : { c, who, d: len(sub(at, c.eye)), x: s.reduce((v, p) => v + p.x * p.n, 0) / n, y: s.reduce((v, p) => v + p.y * p.n, 0) / n, w: s.reduce((v, p) => v + p.w, 0) * (who.every(a => a.def.kind === 'vehicle') ? 1 : 1.5) }; };
   const own = [shot.camera.target].flat().map(id => film.byId.get(id)).filter(Boolean), aim = own.length ? sight(own, film.target(shot.camera.target, t), .002) : null;
   const best = [...see.keys()].filter(a => a.def && a.def.kind !== 'prop').map(a => sight([a], film.target(a.id, t), .008)).filter(Boolean).sort((p, q) => q.w - p.w)[0];
-  const r = aim && (!best || aim.w * 3 >= best.w) ? aim : best ?? { c, who: [], d: len(sub(c.look, c.eye)), x: .5, y: .5 }; book.set(key, r); return r;
+  const r = aim && (!best || aim.w * 3 >= best.w || own.includes(best.who[0])) ? { ...aim, also: best && best.w > aim.w && !own.includes(best.who[0]) ? best : null } : best ?? { c, who: [], d: len(sub(c.look, c.eye)), x: .5, y: .5 }; book.set(key, r); return r;
 }

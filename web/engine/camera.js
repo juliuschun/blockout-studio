@@ -107,10 +107,11 @@ export function optics(gl, film, shot, a = shot.start, b = shot.end) {
 /** 참고 영상을 못 받는 모델에게 줄 글. 시각마다 카메라가 어디 있고 대상이 화면 어디에 얼마나 크게 보이는지. 시각은 zero부터 잰 초. */
 export function beats(gl, film, shot, a, b, zero = a) {
   a = Math.max(a, shot.start); b = Math.min(b, shot.end) - 1 / film.fps; const n = clamp(Math.ceil((b - a) / 1.2) + 1, 2, 5), aspect = film.width / film.height, r = v => +v.toFixed(1);
+  const side = (x, y) => `${x < .4 ? 'left of center' : x > .6 ? 'right of center' : 'centered'}${y < .28 ? ', high in frame' : y > .74 ? ', low in frame' : ''}`, wheels = who => who.every(a => a.def.kind === 'vehicle');
   let first; const say = Array.from({ length: n }, (_, i) => {
-    const t = a + (b - a) * i / (n - 1), { c, x, y, d, who } = shown(gl, film, shot, t), ids = who.map(a => a.id).join(), tall = 1.75 / (d * 36 / c.lens / aspect);
+    const t = a + (b - a) * i / (n - 1), { c, x, y, d, who, also } = shown(gl, film, shot, t), ids = who.map(a => a.id).join(), tall = 1.75 / (d * 36 / c.lens / aspect);
     if (who.some(a => a.def.kind === 'person')) first ??= ids;
-    const where = !who.length ? 'framing the space ahead' : `${who.every(a => a.def.kind === 'vehicle') ? 'the vehicle' : first && ids !== first ? 'another figure' : 'the subject'} is ${x < .4 ? 'left of center' : x > .6 ? 'right of center' : 'centered'}${y < .28 ? ', high in frame' : y > .74 ? ', low in frame' : ''}`;
+    const where = !who.length ? 'framing the space ahead' : `${wheels(who) ? 'the vehicle' : first && ids !== first ? 'another figure' : 'the subject'} is ${side(x, y)}${also ? `, while ${wheels(also.who) ? 'another vehicle' : wheels(who) ? 'a figure' : 'another figure'} ${r(also.d)} m away is more prominent, ${side(also.x, also.y)}` : ''}`;
     return `${r(t - zero)}s ${Math.round(c.lens)}mm, ${r(d)} m away, ${where}; a standing person there would fill about ${Math.min(200, Math.round(tall * 20) * 5)}% of the frame height`;
   });
   return say.join('; ');
