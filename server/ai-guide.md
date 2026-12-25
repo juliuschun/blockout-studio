@@ -32,6 +32,11 @@
 - `motions`: `[{ t, use, until?, speed?, blend? }]`. 사람만. 실제 사람을 녹화한 동작입니다. `use`는 "실제 사람 동작" 목록의 id입니다. 싸움, 춤, 구르기, 줍기, 울기처럼 몸짓이 중요한 순간에는 pose보다 이것을 먼저 씁니다. 되풀이 동작(walk run sneak limp …)은 pos 키로 가는 길을 정하면 발이 거리에 맞춰 움직이고, `until`이나 다음 동작까지 이어집니다. 한 번 하는 동작(cartwheel jump-kick …)은 녹화된 만큼 스스로 앞으로 가니 그 시간에는 pos 키를 겹치지 않습니다. 끝난 자리에 머물다가 다음 pos 키가 있으면 그 시각까지 그곳으로 갑니다. `until`을 더 길게 주면 마지막 자세로 멈춰 있습니다. speed는 빠르기 배수입니다.
 - 운동선수: 자산의 `body`가 `athlete`인 인물은 `motions` 대신 `joints`로 움직입니다. `joints`: `[{ t, as, … }]`. `as`는 stand run handle guard load shoot follow glide spread tuck hang contest fall roar point proud bent. 같이 적은 값이 덮습니다: lean side twist pitch roll(몸통, 도), crouch 0~1, wide(발 벌림 절반 m), run 0~1, head [좌우, 위아래], armL armR [앞으로, 옆으로, 팔꿈치], legL legR [앞으로, 옆으로, 무릎](공중에서만). 땅에서는 pos 키를 따라 발이 저절로 바닥을 딛습니다. `actions`에 `{ do:"jump", t, height, hang, hangAt }`(hang은 매달리는 초)와 `{ do:"reach", t, until, at, hand:"l"|"r"|"both" }`를 씁니다.
 - 공: 공 배우의 `ball`: `[{ t, by, at, hand, grip, go, through }]`. `by`가 있으면 `at`은 그 사람 기준 [앞, 발바닥부터 높이, 오른쪽], 없으면 `at`은 장면의 좌표입니다. `go`는 다음 키까지 가는 길: carry(들고) bounce(드리블·바운드) arc(포물선 슛·패스) line(직선). `through`는 바닥에 닿는 자리. 공을 쥔 손은 저절로 따라갑니다.
+- 하늘을 나는 인물: 자산의 `body`가 `flyer`인 인물은 keys 대신 `fly`와 `joints`로 움직입니다. `film/figures`가 없거나 simple이면 `plain` 한 색의 단순한 몸이고, detailed면 `uniform`, `hair`, `cloth`가 보입니다. `glow`는 꼬리빛 색입니다.
+  - `fly`: `[{ t, at:[앞, 위, 오른쪽] 또는 pos:[x,y,z], hard, cut }]`. `at`은 씬의 큰 길 `course`(`[{ t, pos, hard }]`)를 타고 가는 자리입니다. 여럿이 함께 빠르게 날 때는 course 하나를 먼저 만들고, 각자는 그 둘레의 몇 m만 at으로 움직입니다. `hard:true`는 튕기듯 방향이 꺾이는 키, `cut:true`는 컷이 바뀌는 순간 다른 자리로 옮기는 키입니다(화면에 보이는 중에는 쓰지 않음).
+  - `joints`의 `as`: dash dart(몸을 곧게 편 전속력) reach hover brace tuck plant(딛기) spring cock(힘 모으기) punch kick guard palm blown(날려 감) cast(쏘기). 덮는 값은 운동선수와 같고, `roll`은 이어서 돌리려면 360씩 더해 갑니다. `face` 0~1은 `foe`(상대 배우 id) 쪽으로 몸을 돌리는 정도, `boost`는 꼬리빛 세기, `fist` 0~1.
+  - `trail`: 꼬리빛이 남는 초, 또는 `[[시각, 초], …]`. 멀리서 찍는 컷은 길게, 가까운 컷은 짧게.
+  - 닿는 순간은 `actions`의 `{ do:"reach", t, until, at:"상대 id", part:"handR", hand:"l", off:[x,y,z] }`로 맞춥니다. part는 handL handR footL footR kneeL kneeR head.
 - `pose`: stand sit sit-floor drive ride crouch kneel lie prone crawl fall hands-up arms-crossed point reach phone carry push fight bound(팔이 뒤로 묶임). 다음 pose 키까지 유지됩니다.
 - `ride`: 탈것이나 가구의 배우 id, `seat`: 자리 이름. ride가 있는 키부터 ride가 없는 다음 키 0.7초 전까지 함께 움직입니다. 타기 직전 키의 pos는 문 옆에 둡니다.
 - `show`: `[[처음 초, 끝 초], …]`. 배우나 물건을 그 시간에만 보입니다. 불길, 연기, 나중에 나타나는 물건에 씁니다. 안 쓰면 늘 보입니다.
@@ -44,11 +49,14 @@
 
 컷: `{ id, end, action, status, camera, fade, prompt, model }`. `fade: {in:초, out:초}`는 컷의 처음이나 끝을 검은 화면으로 잇습니다. 앞 컷의 end에서 시작하고, 마지막 컷의 end가 씬 길이입니다.
 
+순간 효과: `scene/<씬>/fx` = `[{ id, type, t, at:배우 id 또는 [x,y,z], size(m), life(초), color, dir, shake }]`. type은 flash(번쩍) shock(퍼지는 고리) splash(물기둥) debris(돌 조각) puff(구름·먼지) step(딛는 결정판) bolt(쏜 빛, `to` 필요) white(화면이 하얘짐) part(구름바다가 둥글게 벌어짐). shake는 카메라 흔들림입니다. 부딪힌 순간과 속도를 읽는 데 필요한 것만 씁니다.
+
 카메라: `{ target, move, space, keys[], handheld 0~1, ease, fstop, focus }`
 - `target`: 배우 id, 배우 id 목록(가운데), 또는 [x,y,z]. 사람은 가슴 높이를 봅니다.
 - `move`: `pan`이면 카메라 몸체는 제자리에서 대상을 따라 돌고, `track`이면 대상과 함께 움직입니다.
 - `keys`: `{ at, distance, azimuth, elevation, lens, roll, aim:[x,y,z] }`. at은 컷 안에서 0~1. 키 하나면 고정, 둘 이상이면 움직입니다.
 - azimuth는 카메라가 있는 쪽: 0은 +Z쪽, 90은 +X쪽, -90은 -X쪽, 180은 -Z쪽. `space:"subject"`면 대상 기준으로 0이 정면, 180이 뒤, 90이 대상의 왼쪽(대상 옆)입니다.
+- `space:"course"`면 큰 길이 가는 쪽 기준입니다(0이 앞, 180이 뒤, 90이 왼쪽). target에 `"course"`를 쓰면 큰 길 자체를 봅니다. `from:[x,y,z]`를 주면 카메라가 그 자리에 서서 대상을 돌아봅니다(옆을 스쳐 지나가는 장면). `rush` 0~1은 화면 가장자리의 속도선입니다.
 - elevation +는 위에서 내려다봄, -는 아래에서 올려다봄. "좀 더"는 각도 약 10°, 거리 약 25%, "많이"는 그 두 배.
 - 화면에 담기는 세로 길이(m) = distance × 36 ÷ lens ÷ 화면비. 클로즈업 약 0.6m, 미디엄 약 1.2m, 전신 약 2.6m.
 - 대화는 두 인물을 잇는 선의 한쪽에서만 찍습니다. 벽 안이나 물체 뒤에 카메라를 두지 않습니다.
@@ -75,6 +83,7 @@
 - `film/ref`는 나란히 놓고 비교하는 원본 영상입니다. 완성본 `at`초가 원본의 0초입니다.
 
 자산: `{ kind:"prop"|"vehicle"|"person", name, color, mass, movable 또는 fixed, look(영문 외형), parts[], wheels[], seats{} }`. parts: `{ shape: box|sphere|cylinder|cone|wedge|extrude|light, pos(도형 중심), size:[x,y,z], rot, color, glow, opacity, spin }`. 원점은 바닥 가운데, 앞은 +X. extrude는 옆모습 points [[x,y],…]를 size[2]만큼 두껍게 만듭니다. 새 인물은 kind person에 height, build, body:"mannequin".
+하늘 장면의 도형: `rock`(바위기둥. taper 위쪽 굵기, rough 거칠기, shade 어두운 색, seed) `ruin`(끊긴 돌고리. count 조각 수, gap 빈 정도) `cloud`(구름바다. puff 덩어리 크기, count 개수, holes 구멍 [[x,z,반지름]…]). 세트의 `ground`는 `{ color, water:true, size }`면 물이 되고, 넓은 세트에는 `view:[가까운 쪽, 먼 쪽]`(m)을 줍니다. light의 `zenith`는 머리 위 하늘색, `sky`는 지평선 색입니다.
 
 ## 영상 모델용 글
 `prompt`는 영문 한 단락. 순서: 장소와 빛, 인물의 겉모습(자산의 look), 동작을 시간순으로, 카메라(크기, 앵글, 렌즈, 움직임), 분위기(film의 look). 블록아웃의 색 줄무늬나 단순한 도형은 언급하지 않습니다. `model`은 여러 인물이 얽히거나 물리·빠른 카메라가 중요하면 `kling-4.0`(참고 영상 입력, 최대 30초), 단순하거나 긴 컷이면 `kling-4.5`(첫·끝 프레임 입력, 3~45초).

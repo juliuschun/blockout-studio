@@ -23,11 +23,12 @@ function noise(t, s) { return Math.sin(t * 1.9 + s) * .5 + Math.sin(t * 3.7 + s 
 
 /** 컷의 카메라를 시각 t에서 푼다. film은 scene.js가 만든 것. */
 export function solve(film, shot, t) {
+  if (shot.camera?.space === 'course' && film.course) return ride(film, shot, t);
   const cam = shot.camera ?? {}, start = shot.start, u = clamp((t - start) / Math.max(1e-3, shot.end - start - 1 / film.fps), 0, 1), k = keyAt(cam, u);
   const subject = film.target(cam.target, t), pan = cam.move === 'pan', anchor = pan ? film.target(cam.target, start) : subject;
   const turn = cam.space === 'subject' ? 90 - film.heading(cam.target, pan ? start : t) : 0;
   const aim = cam.space === 'subject' ? rotate(k.aim, turn) : k.aim;
-  let eye = add(add(anchor, aim), sphere(k.distance, k.azimuth + turn, k.elevation)), look = add(subject, aim), roll = k.roll;
+  let eye = cam.from ? [...cam.from] : add(add(anchor, aim), sphere(k.distance, k.azimuth + turn, k.elevation)), look = add(subject, aim), roll = k.roll;
   if (cam.handheld) {
     const h = cam.handheld, s = (shot.index + 1) * 11.3, reach = len(sub(look, eye));
     eye = add(eye, [noise(t, s), noise(t, s + 5), noise(t, s + 9)].map(v => v * .035 * h));
@@ -36,12 +37,19 @@ export function solve(film, shot, t) {
   if (cam.minY !== null) eye[1] = Math.max(eye[1], (film.ground.y ?? -1e9) + .08);
   return { eye, look, lens: clamp(k.lens, 8, 300), roll, focus: cam.focus ? len(sub(film.target(cam.focus, t), eye)) : len(sub(look, eye)), fstop: cam.fstop ?? 4, key: k, u };
 }
+/** 길을 함께 타고 가는 카메라. 방위 0은 길 앞쪽, 180은 뒤, 90은 왼쪽. aim은 [앞, 위, 오른쪽]. 위쪽도 길을 따라 기운다. */
+function ride(film, shot, t) {
+  const cam = shot.camera, u = clamp((t - shot.start) / Math.max(1e-3, shot.end - shot.start - 1 / film.fps), 0, 1), k = keyAt(cam, u), C = film.course.at(t), subject = cam.target === 'course' ? C.pos : film.target(cam.target, t);
+  const go = (a, b, c) => [0, 1, 2].map(i => C.dir.getComponent(i) * a + C.up.getComponent(i) * b + C.right.getComponent(i) * c), a = rad(k.azimuth), e = rad(k.elevation), look = add(subject, go(...k.aim)), h = (cam.handheld ?? 0) * k.distance * .012;
+  const eye = add(add(look, go(k.distance * Math.cos(e) * Math.cos(a), k.distance * Math.sin(e), -k.distance * Math.cos(e) * Math.sin(a))), [noise(t * 2, 3) * h, noise(t * 2, 8) * h, noise(t * 2, 13) * h]); if (film.ground.y !== null) eye[1] = Math.max(eye[1], film.ground.y + .5);
+  return { eye, look, up: C.up.toArray(), lens: clamp(k.lens, 8, 300), roll: k.roll, focus: k.distance, fstop: cam.fstop ?? 4, key: k, u };
+}
 const rotate = (v, a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
 
 export function apply(cam3, c, aspect) {
   cam3.aspect = aspect; cam3.fov = 2 * Math.atan(18 / c.lens / aspect) * 180 / Math.PI; cam3.updateProjectionMatrix();
-  cam3.position.set(...c.eye); cam3.up.set(0, 1, 0);
-  if (Math.abs(c.look[0] - c.eye[0]) + Math.abs(c.look[2] - c.eye[2]) < 1e-3) cam3.up.set(0, 0, -1);
+  cam3.position.set(...c.eye); cam3.up.set(...(c.up ?? [0, 1, 0]));
+  if (!c.up && Math.abs(c.look[0] - c.eye[0]) + Math.abs(c.look[2] - c.eye[2]) < 1e-3) cam3.up.set(0, 0, -1);
   cam3.lookAt(...c.look); if (c.roll) cam3.rotateZ(rad(c.roll)); cam3.updateMatrixWorld();
 }
 

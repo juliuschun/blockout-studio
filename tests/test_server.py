@@ -160,6 +160,15 @@ class Athletes(Base):
         self.s.commit([op('joints', [dict(t=0, **{'as': 'run'}), dict(t=1, crouch=.5, armL=[90, 10, 20])]), op('actions', [dict(do='jump', t=1, height=.9, hang=.4), dict(do='reach', t=1, until=2, at='orb', hand='r')]), op('ball', [dict(t=0, by='star', at=[.4, 1, .3], go='bounce'), dict(t=2, at=[3, 3, 0])], 'orb')], 'c')
         bad(op('joints', [dict(t=0, **{'as': 'fly'})])); bad(op('joints', [dict(t=1), dict(t=1)])); bad(op('ball', [dict(t=0, by='ghost', at=[0, 1, 0])], 'orb')); bad(op('ball', [dict(t=0)], 'orb')); bad(op('motions', [dict(t=0, use='run')]))
 
+class Flyers(Base):
+    def test_course_flight_and_effects(self):
+        P = 'scene/chase/'; op = lambda k, v: dict(op='set', path=P + k, value=v); bad = lambda *o: self.assertRaises(Refused, self.s.commit, list(o), 'b')
+        self.s.commit([dict(op='set', path='asset/wing', value=dict(kind='person', name='나는 사람', body='flyer', plain='#12a5a6')), dict(op='set', path=P + 'actors/wing', value=dict(id='wing', asset='wing', pos=[0, 5, 0]))], 'a')
+        bad(op('actors/wing/fly', [dict(t=0, at=[0, 0, 0]), dict(t=1, at=[1, 0, 0])])); bad(op('course', [dict(t=0, pos=[0, 9, 0])]))
+        self.s.commit([op('course', [dict(t=0, pos=[0, 9, 0]), dict(t=3, pos=[90, 9, 0])]), op('actors/wing/fly', [dict(t=0, at=[0, 0, 0]), dict(t=1, at=[1, 0, 2], hard=True), dict(t=2, pos=[60, 9, 0], cut=True)]), op('actors/wing/joints', [dict(t=0, **{'as': 'dart'}, roll=1440)]), op('fx', [dict(id='f1', type='flash', t=1, at='wing', size=2)]), op('shots/s3/camera/space', 'course'), op('shots/s3/camera/target', 'course')], 'c')
+        for o in [op('actors/wing/fly', [dict(t=0, at=[0, 0, 0], pos=[0, 0, 0])]), op('actors/wing/joints', [dict(t=0, **{'as': 'run'})]), op('actors/wing/foe', 'ghost'), op('fx', [dict(id='f1', type='boom', t=1, at='wing')]), op('fx', [dict(id='f1', type='bolt', t=1, at='wing')]), op('actors/wing/motions', [dict(t=0, use='run')])]:
+            with self.subTest(o): bad(o)
+
 def glb(g, extra=b''):
     import struct; j = json.dumps(g).encode(); j += b' ' * (-len(j) % 4); b = struct.pack('<9f', 0, 0, 0, 2, 0, 0, 0, 4, 0) + extra; body = struct.pack('<II', len(j), 0x4e4f534a) + j + struct.pack('<II', len(b), 0x4e4942) + b; return struct.pack('<4sII', b'glTF', 2, 12 + len(body)) + body
 TRI = dict(asset=dict(version='2.0', copyright='CC0'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(children=[1], scale=[2, 2, 2]), dict(mesh=0, translation=[1, 1, 0])], meshes=[dict(primitives=[dict(attributes=dict(POSITION=0))])], accessors=[dict(bufferView=0, componentType=5126, count=3, type='VEC3', min=[0, 0, 0], max=[2, 4, 0])], bufferViews=[dict(buffer=0, byteLength=36)], buffers=[dict(byteLength=36)])

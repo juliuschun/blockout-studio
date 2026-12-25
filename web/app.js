@@ -176,6 +176,10 @@ export const patchActor = (id, patch, label) => {
 export const nearKey = a => a.keys?.length ? a.keys.reduce((b, k, i) => Math.abs(k.t - A.t) < Math.abs(a.keys[b].t - A.t) ? i : b, 0) : -1;
 export async function moveActor(id, pos) {
   const a = A.film.byId.get(id), raw = rawActor(id); pos = pos.map(v => round(v));
+  if (raw.fly?.length) { // 나는 배우: 가장 가까운 비행 키를 끈 만큼 옮긴다. at 키는 큰 길 기준으로 바꿔 더한다
+    const fly = clone(raw.fly), k = fly[nearKey({ keys: fly })], now = a.track.pos(A.t), d = pos.map((v, i) => v - now[i]), c = k.at && A.film.course?.at(k.t);
+    if (c) k.at = [c.dir, c.up, c.right].map((w, i) => round(k.at[i] + w.x * d[0] + w.y * d[1] + w.z * d[2])); else k.pos = k.pos.map((v, i) => round(v + d[i])); return patchActor(id, { fly }, tr`${id} ${k.t}초 위치`);
+  }
   if (a.track.keys.length > 1) { const keys = clone(raw.keys), i = nearKey(raw); keys[i].pos = pos; return patchActor(id, { keys }, tr`${id} ${keys[i].t}초 위치`); }
   if (raw.repeat?.count > 1 && a.origin === 'scene' && id !== a.item) return toast(tr('묶음으로 놓은 물체는 첫 번째 것을 옮기면 함께 움직입니다'), true);
   return patchActor(id, raw.keys ? { keys: [{ ...raw.keys[0], pos }] } : { pos }, tr`${id} 옮기기`);

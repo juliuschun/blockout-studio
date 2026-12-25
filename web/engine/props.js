@@ -1,5 +1,6 @@
 // 보관함 자산(JSON)을 3D 물체로 만든다. 새 소품은 코드 없이 library/assets 의 parts 만 적으면 된다.
 import { THREE, rad } from './math.js';
+import { clouds, rock, rockMaterial, ruin } from './sky.js';
 
 const cache = new Map();
 export function material(color, basic = false, opacity = 1) {
@@ -26,6 +27,8 @@ export function geometry(p) {
     case 'cone': return new THREE.CylinderGeometry(0, .5, 1, 24).scale(w, h, d);
     case 'wedge': return wedge([w, h, d]);
     case 'extrude': return extrude(p);
+    case 'rock': return rock(p);
+    case 'ruin': return ruin(p);
     default: throw new Error(`모르는 도형: ${p.shape}`);
   }
 }
@@ -36,7 +39,8 @@ export function buildParts(parts, tint = '#9a9a9a') {
   for (const p of parts) {
     let o;
     if (p.shape === 'light') { o = new THREE.PointLight(p.color ?? '#ffe2b0', p.intensity ?? 20, p.distance ?? 12, 1.6); }
-    else { o = mesh(geometry(p), material(p.color ?? tint, p.glow, p.opacity)); if (p.glow || p.opacity < 1) o.castShadow = false; } // 불, 연기, 유리는 진한 그림자를 만들지 않는다
+    else if (p.shape === 'cloud') o = clouds({ ...p, color: p.color ?? tint });
+    else { o = mesh(geometry(p), p.shape === 'rock' ? rockMaterial(p.color ?? tint) : material(p.color ?? tint, p.glow, p.opacity)); if (p.glow || p.opacity < 1) o.castShadow = false; } // 불, 연기, 유리는 진한 그림자를 만들지 않는다
     o.position.set(...(p.pos ?? [0, 0, 0]));
     if (p.rot) o.rotation.set(...p.rot.map(rad));
     if (p.spin) spins.push([o, p.spin.map(rad), o.rotation.clone()]);

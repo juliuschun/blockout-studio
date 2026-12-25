@@ -2,6 +2,7 @@
 import { THREE, clamp, rad, smooth, lerp } from './math.js';
 import { mesh, material } from './props.js';
 import { buildAthlete } from './athlete.js';
+import { buildFlyer } from './flyer.js';
 import * as simple from './simple.js';
 
 // 각도는 도. thigh/shoulder +는 앞으로, knee -는 뒤로 접기, elbow +는 앞으로 접기, lean +는 앞으로 숙이기.
@@ -56,6 +57,7 @@ function face(head, r) {
 /** figures가 'detailed'가 아니면 얼굴, 줄무늬, 옷 색 없이 한 가지 색의 단순한 몸으로 그린다. */
 export function buildPerson(asset, color, figures) {
   if (asset.body === 'athlete') return buildAthlete(asset, color, figures);
+  if (asset.body === 'flyer') return buildFlyer(asset, color, figures);
   const H = asset.height ?? 1.75, g = new THREE.Group(), easy = figures !== 'detailed', m1 = easy && simple.plain(color);
   if (asset.body === 'pill') {
     const lean = new THREE.Group(), r = .19 * (asset.build ?? 1), hr = .165, bh = H - 2 * hr + .03; g.add(lean);

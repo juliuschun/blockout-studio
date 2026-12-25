@@ -8,7 +8,7 @@ import { linesIn, scriptText } from './script.js';
 import { chosen, inShotAssets, resolve, tagOf, worn } from './refs.js';
 
 const depthMat = new THREE.ShaderMaterial({ uniforms: { near: { value: .6 }, far: { value: 80 } }, side: THREE.DoubleSide,
-  vertexShader: 'varying float d; void main(){ vec4 p = modelViewMatrix * vec4(position,1.); d = -p.z; gl_Position = projectionMatrix * p; }',
+  vertexShader: 'varying float d; void main(){ vec4 q = vec4(position,1.);\n#ifdef USE_INSTANCING\n q = instanceMatrix * q;\n#endif\n vec4 p = modelViewMatrix * q; d = -p.z; gl_Position = projectionMatrix * p; }',
   fragmentShader: 'varying float d; uniform float near, far; void main(){ float v = 1. - clamp(log(max(d,near)/near)/log(far/near),0.,1.); gl_FragColor = vec4(vec3(v),1.); }' });
 export const idColor = i => new THREE.Color().setHSL((i * .381966) % 1, .85, i % 2 ? .62 : .42);
 
