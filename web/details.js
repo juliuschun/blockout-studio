@@ -46,20 +46,29 @@ export function shotDetails(shot) {
 }
 /** 따옴표 안의 대사가 아닌 곳에 한글이 남았는지. */
 export const korean = s => /[가-힣]/.test((s ?? '').replace(/["“][^"”]*["”]/g, ''));
-/** 컷 내용의 영문. 한글로 적었으면 옮겨 둔 것이 지금 글의 것일 때만 쓴다. */
-export const actionText = s => !s.action?.trim() ? '' : !korean(s.action) ? s.action.trim() : s.actionEn?.of === s.action ? s.actionEn.text : '';
+/** 이 씬에 나오는 인물과 탈것의 외형 [[이름, 외형]]. 옮길 때 누구인지 알려 준다. */
+const looks = () => [...new Map((S.scenes[A.scene]?.actors ?? []).map(a => [a.asset, S.assets[a.asset]]).filter(([, d]) => d?.look && ['person', 'vehicle'].includes(d.kind)))].map(([, d]) => [[d.name, `@${tagOf(d)}`].filter(Boolean).join(' '), d.look]);
+/** 외형이 바뀌었는지 알아보는 짧은 표시. 사람을 동물로 바꾸면 전에 옮긴 "the man"은 못 쓴다. */
+const castKey = () => { let n = 2166136261; for (const c of looks().map(x => x[1]).sort().join('|')) n = Math.imul(n ^ c.codePointAt(0), 16777619); return (n >>> 0).toString(36); };
+/** 컷 내용의 영문. 한글로 적었으면 옮겨 둔 것이 지금 글과 지금 외형의 것일 때만 쓴다. */
+export const actionText = s => !s.action?.trim() ? '' : !korean(s.action) ? s.action.trim() : s.actionEn?.of === s.action && (!s.actionEn.cast || s.actionEn.cast === castKey()) ? s.actionEn.text : '';
 /** 이 구간의 프롬프트에 들어가야 하는데 아직 영문이 아닌 글. */
 export function gaps(shots, from, to) {
-  const out = [], put = (text, op) => korean(text) && out.push({ text: text.replace(/\s+/g, ' ').trim(), op });
-  for (const s of shots) if (!s.prompt && s.action && !actionText(s)) put(s.action, t => ({ op: 'set', path: at(`${s.take ? 'takes' : 'shots'}/${s.id}/actionEn`), value: { of: s.action, text: t } }));
-  for (const d of detailsIn(A.scene, from, to)) put(d.text, t => ({ op: 'set', path: at(`details/${d.id}`), value: { ...d, text: t, note: d.note ?? d.text } }));
-  for (const { l } of linesIn(A.scene, { start: from, end: to })) for (const k of ['act', 'voice']) put(l[k], t => ({ op: 'set', path: `film/lines/${l.id}/${k}`, value: t }));
+  const out = [], put = (text, op, kind) => korean(text) && out.push({ text: text.replace(/\s+/g, ' ').trim(), op, kind });
+  for (const s of shots) if (!s.prompt && s.action && !actionText(s)) put(s.action, t => ({ op: 'set', path: at(`${s.take ? 'takes' : 'shots'}/${s.id}/actionEn`), value: { of: s.action, text: t, cast: castKey() } }), '컷에서 일어나는 일');
+  for (const d of detailsIn(A.scene, from, to)) put(d.text, t => ({ op: 'set', path: at(`details/${d.id}`), value: { ...d, text: t, note: d.note ?? d.text } }), '화면에 보일 디테일');
+  for (const { l } of linesIn(A.scene, { start: from, end: to })) for (const k of ['act', 'voice']) put(l[k], t => ({ op: 'set', path: `film/lines/${l.id}/${k}`, value: t }), k === 'act' ? `${l.who ?? '인물'}의 연기` : '대사의 말투');
   return out;
 }
+/** 한 낱말로 적은 연기. 문맥 없이 옮기면 "말"이 horse가 되므로 여기서 바로 바꾼다. */
+const ACTS = { 말: 'speaking', 말하기: 'speaking', 말함: 'speaking', 대화: 'talking', 외침: 'shouting', 고함: 'shouting', 비명: 'screaming', 속삭임: 'whispering', 웃음: 'laughing', 미소: 'smiling', 울음: 'crying', 한숨: 'sighing', 신음: 'groaning', 기침: 'coughing', 침묵: 'silent', 숨소리: 'breathing audibly', 노래: 'singing' };
+const wish = G => ['각 줄의 "n1: " 같은 번호 뒤에 있는 글을 영상 모델에 줄 자연스러운 영문으로 옮겨 줘. 줄의 수와 차례, 줄 앞의 번호는 그대로 두고, 뜻을 더하거나 빼지 마. 고유한 이름은 소리 나는 대로 적어.', `각 줄의 쓰임: ${G.map((g, i) => `n${i + 1}은 ${g.kind}`).join(', ')}. 뜻이 여럿인 낱말은 쓰임에 맞게 골라(연기의 "말"은 동물이 아니라 말하는 것).`,
+  looks().length && `나오는 인물과 탈것의 실제 외형: ${looks().map(([n, l]) => `${n} = ${l}`).join(' / ')}. 원문이 이들을 다르게 불러도(예: 동물인데 "남자") 외형에 맞는 짧은 영어 명사로 불러. 외형을 길게 되풀이하지는 마.`].filter(Boolean).join('\n').slice(0, 3900);
 /** 남은 한글을 AI가 한 번에 영문으로 옮겨 장면에 적어 둔다. 옮긴 개수를 돌려준다. */
 export async function fill(shots, from, to) {
   const G = gaps(shots, from, to); if (!G.length) return 0;
-  const r = await call('/api/take/revise', { body: G.map((g, i) => `n${i + 1}: ${g.text}`).join('\n'), wish: '각 줄의 "n1: " 같은 번호 뒤에 있는 글을 영상 모델에 줄 자연스러운 영문으로 옮겨 줘. 줄의 수와 차례, 줄 앞의 번호는 그대로 두고, 뜻을 더하거나 빼지 마. 고유한 이름은 소리 나는 대로 적어.', id: null });
-  const got = new Map([...r.body.matchAll(/^\s*n(\d+):\s*(.+)$/gm)].map(m => [+m[1] - 1, m[2].trim()])), ops = G.flatMap((g, i) => got.has(i) && !korean(got.get(i)) ? [g.op(got.get(i))] : []);
+  const ready = G.filter(g => g.kind.endsWith('의 연기') && ACTS[g.text]), rest = G.filter(g => !ready.includes(g));
+  const r = rest.length ? await call('/api/take/revise', { body: rest.map((g, i) => `n${i + 1}: ${g.text}`).join('\n'), wish: wish(rest), id: null }) : { body: '' };
+  const got = new Map([...r.body.matchAll(/^\s*n(\d+):\s*(.+)$/gm)].map(m => [+m[1] - 1, m[2].trim()])), ops = [...ready.map(g => g.op(ACTS[g.text])), ...rest.flatMap((g, i) => got.has(i) && !korean(got.get(i)) ? [g.op(got.get(i))] : [])];
   if (!ops.length) throw new Error(tr('영문으로 바꾸지 못했습니다. 다시 해 주세요')); await save(ops, tr('프롬프트에 넣을 글을 영문으로')); return ops.length;
 }

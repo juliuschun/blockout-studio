@@ -38,8 +38,8 @@ class V:
     def one(self, w, x, options):
         if x is not None and x not in options: self.bad(w, f'{", ".join(map(str, options))} 중 하나여야 합니다 (지금 {x!r})')
     def english(self, w, x):
-        """한글로 적은 글을 옮겨 둔 영문. of는 옮길 때의 글이다."""
-        if x is not None and not (isinstance(x, dict) and set(x) == {'of', 'text'} and all(isinstance(v, str) and len(v) <= 1200 for v in x.values())): self.bad(w, '{of: 원래 글, text: 영문} 모양이어야 합니다')
+        """한글로 적은 글을 옮겨 둔 영문. of는 옮길 때의 글, cast는 그때 외형들의 표시다."""
+        if x is not None and not (isinstance(x, dict) and {'of', 'text'} <= set(x) <= {'of', 'text', 'cast'} and all(isinstance(v, str) and len(v) <= 1200 for v in x.values())): self.bad(w, '{of: 원래 글, text: 영문} 모양이어야 합니다')
     def items(self, w, x):
         if x is None: return []
         if not isinstance(x, list) or not all(isinstance(i, dict) for i in x): self.bad(w, '객체 목록이어야 합니다'); return []
