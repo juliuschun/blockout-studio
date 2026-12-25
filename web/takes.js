@@ -47,7 +47,10 @@ function cast(p, v) {
   const list = [...all.values()], room = MAX - v.extra.length, refs = v.refs ?? (p.shots.length === 1 ? p.shots[0].refs : undefined); return { list, picked: chosen(list, { refs }, true).slice(0, Math.max(0, room)) };
 }
 /** 실제로 나갈 글과 그림. 그림은 넣은 차례가 곧 @Image 번호다. */
+/** 4.5는 첫·끝 화면과 참고 그림을 함께 주면 견적은 내고도 제출할 때 거절한다(2026-12-25). 첫·끝 화면이 있으면 그것만 보낸다. */
+const framed = v => !v.m.video && v.extra.some(e => e.role !== 'ref');
 function pack(p, v) {
+  if (framed(v)) v = { ...v, refs: [], extra: v.extra.filter(e => e.role !== 'ref') };
   const { list, picked } = cast(p, v), many = p.shots.length > 1, lens = v.optics ? `Camera${many ? ' per shot' : ''}: ${p.shots.map((s, i) => `${many ? `Shot ${i + 1}: ` : ''}${optics(A.film, s, p.from, p.to)}${v.video ? '' : `. Framing over time: ${beats(A.film, s, p.from, p.to, p.from)}`}`).join('; ')}.` : '', refs = v.extra.filter(e => e.role === 'ref'), body = v.body ?? write(p);
   const says = refs.map((e, i) => { const me = CALL.image(picked.length + i + 1), t = e.at != null && e.at !== '' ? ` at about ${num(e.at)} s` : ''; return `${me} shows ${e.note ? `${e.note}${t}` : t ? `the finished look${t}` : 'the finished look and characters'}.`; });
   if (refs.length) says.push('Take the characters, colors, textures and light from these images; they are not frames to cut to.');
@@ -102,6 +105,7 @@ const ROLES = { ref: tr('참고 그림'), start: tr('첫 화면'), end: tr('끝 
 function images(p, v, k) {
   const on = new Set(k.picked.map(q => q.key)), pics = k.list.flatMap(x => x.pics.map(q => ({ ...q, x }))), set = (i, patch) => change(p, { extra: v.extra.map((e, j) => j === i ? { ...e, ...patch } : patch.role && patch.role !== 'ref' && e.role === patch.role ? { ...e, role: 'ref' } : e) });
   return group(tr`그림 ${k.images.length}/${MAX}`, h('p', {}, tr('완성된 모습의 그림을 넣으면 인물과 색을 거기서 가져옵니다. 시작, 중간, 끝처럼 순간마다 한 장이면 잘 맞습니다.')),
+    framed(v) && h('p', { class: 'warn' }, tr('Kling 4.5는 첫·끝 화면과 참고 그림을 함께 받지 못합니다. 첫·끝 화면만 보내고 참고 그림은 빼 둡니다.')),
     v.extra.length > 0 && h('div', { class: 'shots-in' }, ...v.extra.map((e, i) => h('div', {}, row(h('img', { src: `/refs/${e.file}`, alt: tr`넣은 그림 ${i + 1}` }), sel(ROLES, e.role, r => set(i, { role: r }), tr`그림 ${i + 1}의 쓰임`), e.role === 'ref' && h('input', { type: 'number', min: 0, step: .1, value: e.at ?? '', placeholder: tr('초'), title: tr('몇 초쯤의 모습인지. 비워도 됩니다'), 'aria-label': tr`그림 ${i + 1}의 시각(초)`, onchange: x => set(i, { at: x.target.value === '' ? undefined : +x.target.value }) }), h('span', { class: 'grow' }), h('button', { class: 'del sq', 'aria-label': tr`그림 ${i + 1} 빼기`, onclick: () => change(p, { extra: v.extra.filter((_, j) => j !== i) }) }, icon('x'))),
       e.role === 'ref' && h('input', { style: 'width:100%;margin-top:6px', value: e.note ?? '', placeholder: tr('무엇인지 영문으로. 예: the driver, a terrier in goggles'), 'aria-label': tr`그림 ${i + 1} 설명`, onchange: x => set(i, { note: x.target.value.trim() || undefined }) })))),
     row(btn([icon('plus'), tr('그림 넣기')], () => upload(p, v))),

@@ -132,6 +132,8 @@ class Takes:
         images = [dict(file=str(i['file']), role=i.get('role') if i.get('role') in ('start', 'end') else 'ref', note=str(i.get('note') or '')[:200], **({'key': str(i['key'])[:200]} if i.get('key') else {}), **({'at': number(i['at'])} if number(i.get('at')) is not None else {})) for i in d.get('images') or []]
         if len(images) > MAX_IMAGES: raise Refused(f'이미지는 {MAX_IMAGES}장까지입니다')
         if any(sum(i['role'] == r for i in images) > 1 for r in ('start', 'end')): raise Refused('첫 화면과 끝 화면은 한 장씩입니다')
+        mixed = len({i['role'] == 'ref' for i in images}) > 1   # 4.5는 섞어 주면 견적은 내고도 제출할 때 거절한다
+        if mixed and not M['video']: raise Refused('이 모델은 첫·끝 화면과 참고 그림을 함께 받지 못합니다')
         base = (ROOT/'library/refs').resolve(); paths = [(base/i['file']).resolve() for i in images]
         if any(base not in p.parents or not p.is_file() for p in paths): raise Refused('참고 이미지를 찾지 못했습니다')
         id = uuid.uuid4().hex[:10]; self.sweep(); clip = None
@@ -160,7 +162,7 @@ class Takes:
         def other(o):   # 다른 모델과 화질의 값도 함께 묻는다. 견적만이라 크레딧은 들지 않는다
             try: return dict(model=o[0], size=o[1], credits=price(args(model=o[0], size=o[1])))
             except Refused: return None
-        with ThreadPoolExecutor(3) as pool: others = [o for o in pool.map(other, [(m, s) for m, x in MODELS.items() for s in x['sizes'] if (m, s) != (model, size) and sec <= x['long']]) if o]
+        with ThreadPoolExecutor(3) as pool: others = [o for o in pool.map(other, [(m, s) for m, x in MODELS.items() for s in x['sizes'] if (m, s) != (model, size) and sec <= x['long'] and (x['video'] or not mixed)]) if o]
         return dict(id=id, credits=credits, others=others, account=ACCOUNT.state(True))
     def sweep(self):
         """만들지 않은 견적과 그 블로킹 영상을 치운다."""
