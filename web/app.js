@@ -42,7 +42,7 @@ export const inShot = (s, rest) => at(`${s.take ? 'takes' : 'shots'}/${s.id}/${r
 
 // ── 씬 준비. 최근에 본 씬은 남겨 두어 이어 보기가 끊기지 않게 한다.
 const cache = new Map();
-const essence = s => { const { shots, takes, title, ...rest } = s, set = S.sets[s.set], ids = new Set([...(s.actors ?? []), ...(set?.items ?? [])].map(a => a.asset)); return JSON.stringify([rest, shots.at(-1)?.end, set, [...ids].map(i => S.assets[i]), S.film.fps, S.film.width, S.film.height, S.film.figures]); };
+const essence = s => { const { shots, takes, title, ...rest } = s, set = S.sets[s.set], ids = new Set([...(s.actors ?? []), ...(set?.items ?? [])].map(a => a.asset)); return JSON.stringify([rest, shots.at(-1)?.end, set, [...ids].map(i => S.assets[i]), S.film.fps, S.film.width, S.film.height, S.film.figures, [...new Set([...shots, ...(takes ?? [])].map(x => x.figures))].sort()]); };
 export async function prepare(id) {
   const s = S.scenes[id], key = essence(s), hit = cache.get(id);
   if (hit?.key === key) { cache.delete(id); cache.set(id, hit); const f = await hit.film; f.scene = s; f.shots.splice(0, f.shots.length, ...s.shots.map((x, i, a) => wear(id, { ...x, index: i, start: i ? a[i - 1].end : 0 }))); return f; }
@@ -199,7 +199,7 @@ export function timeline() {
     ...S.notes.filter(n => n.scene === A.scene && n.status !== 'done').map(n => h('button', { class: `mark ${n.range ? 'span' : ''}`, style: `left:${pc(Math.min(n.t, f.duration))}${n.range ? `;width:${pc(Math.min(n.range[1], f.duration) - n.range[0])}` : ''}`, title: n.text || tr('녹음'), onclick: () => { A.tab = '노트'; visit(n); } })));
   lane(); select(); drawRange(); sceneWave(); clearTimeout(timeline.w); timeline.w = setTimeout(makeThumbs, 500);
 }
-const thumbKey = s => `${A.film.fingerprint}|${A.scene}|${essenceId()}|${JSON.stringify(s.camera)}|${s.start}|${s.end}`;
+const thumbKey = s => `${A.film.fingerprint}|${A.scene}|${essenceId()}|${JSON.stringify(s.camera)}|${s.start}|${s.end}|${s.figures ?? ''}`;
 let essenceSeen = [null, 0]; const essenceId = () => { if (essenceSeen[0] !== A.film) essenceSeen = [A.film, essenceSeen[1] + 1]; return essenceSeen[1]; };
 function makeThumbs() { // 놀고 있을 때 컷마다 작은 그림을 한 장씩 만든다
   if (A.playing || A.busy || A.cut || drag) return; const f = A.film, s = f.shots.find(s => !thumbs.has(thumbKey(s))); if (!s) return;

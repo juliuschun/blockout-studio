@@ -4,7 +4,7 @@ import math, re
 POSES = 'stand sit sit-floor drive ride crouch kneel lie prone crawl fall hands-up arms-crossed point reach phone carry push fight bound'.split()
 STANCES = 'stand run handle guard load shoot follow glide spread tuck hang contest fall roar point proud bent'.split()   # web/engine/athlete.js와 같아야 한다
 AIR = 'dash dart reach hover brace tuck plant spring cock punch kick guard palm blown cast'.split()   # web/engine/flyer.js와 같아야 한다
-LIMBS = 'handL handR footL footR kneeL kneeR head'.split()   # web/engine/flyer.js의 spots와 같아야 한다
+LIMBS = 'handL handR footL footR kneeL kneeR shinL shinR foreL foreR head face chest belly'.split()   # web/engine/flyer.js의 spots와 같아야 한다
 FX = 'step shock flash splash debris puff bolt white part'.split()   # web/engine/sky.js와 같아야 한다
 SHAPES = 'box sphere cylinder cone wedge extrude light rock ruin cloud'.split()
 LIGHTS = 'day overcast dusk night indoor'.split()
@@ -140,10 +140,12 @@ class V:
         last = -1
         if a.get('motions') and (world['assets'].get(a.get('asset')) or {}).get('kind') != 'person': self.bad(w + '/motions', '사람만 쓸 수 있습니다')
         flies = (world['assets'].get(a.get('asset')) or {}).get('body') == 'flyer'; self.fly(w, a, names)
-        if a.get('motions') and flies: self.bad(w + '/motions', '하늘을 나는 인물(flyer)은 joints로 움직입니다')
         if a.get('motions') and (world['assets'].get(a.get('asset')) or {}).get('body') == 'athlete': self.bad(w + '/motions', '운동선수(athlete)는 joints로 움직입니다')
         for i, m in enumerate(self.items(w + '/motions', a.get('motions'))):
             q = f'{w}/motions/{i}'; have = world.get('motions') or {}; self.num(q + '/t', m.get('t'), 0, 600, True); self.num(q + '/until', m.get('until'), 0, 600); self.num(q + '/speed', m.get('speed'), .2, 4); self.num(q + '/blend', m.get('blend'), 0, 3)
+            for n, lo, hi in (('from', 0, 600), ('out', 0, 3), ('turn', -7200, 7200), ('sway0', 0, 600)):
+                if m.get(n) is not None and not flies: self.bad(f'{q}/{n}', '하늘을 나는 인물(flyer)만 씁니다')
+                self.num(f'{q}/{n}', m.get(n), lo, hi)
             if m.get('use') not in have: self.bad(q + '/use', f'동작 "{m.get("use")}"이(가) 없습니다. 있는 것: {", ".join(have)}')
             if isinstance(m.get('until'), (int, float)) and isinstance(m.get('t'), (int, float)) and m['until'] <= m['t']: self.bad(q + '/until', '시작보다 뒤여야 합니다')
         for i, k in enumerate(self.items(w + '/keys', a.get('keys'))):
@@ -164,12 +166,23 @@ class V:
         for i, k in enumerate(self.items(w + '/fly', a.get('fly'))):
             q = f'{w}/fly/{i}'; last = self.times(q, k, last); self.vec(q + '/pos', k.get('pos')); self.vec(q + '/at', k.get('at')); [self.one(f'{q}/{n}', k.get(n), (True, False)) for n in ('hard', 'cut')]
             if (k.get('pos') is None) == (k.get('at') is None): self.bad(q, 'at과 pos 중 하나만 씁니다')
+        last = -1
+        for i, k in enumerate(self.items(w + '/tilt', a.get('tilt'))): q = f'{w}/tilt/{i}'; last = self.times(q, k, last); [self.num(f'{q}/{n}', k.get(n), -7200, 7200) for n in ('yaw', 'pitch', 'roll')]
         if a.get('foe') is not None and names is not None and a['foe'] not in names: self.bad(w + '/foe', f'"{a["foe"]}"이(가) 장면에 없습니다')
         t = a.get('trail')
         if isinstance(t, list):
             if not t or not all(isinstance(x, list) and len(x) == 2 for x in t): self.bad(w + '/trail', '초 하나, 또는 [[시각, 초], …] 모양이어야 합니다')
             else: [(self.num(w + '/trail', x[0], 0, 600, True), self.num(w + '/trail', x[1], .02, 5, True)) for x in t]
         else: self.num(w + '/trail', t, .02, 5)
+    def hits(self, w, xs, actors, world):
+        """두 사람의 합. 언제, 누가, 어느 부위로, 누구의 어디를. 닿는 자리는 web/engine/duel.js가 맞춘다."""
+        fly = {a.get('id') for a in actors if a.get('fly') and (world['assets'].get(a.get('asset')) or {}).get('body') == 'flyer'}
+        if len(xs) > 200: self.bad(w, '200개까지입니다')
+        for i, h in enumerate(xs[:200]):
+            q = f'{w}/{i}'; self.num(q + '/t', h.get('t'), 0, 600, True); self.one(q + '/with', h.get('with', '?'), LIMBS); self.one(q + '/on', h.get('on', '?'), LIMBS); self.one(q + '/block', h.get('block'), ('l', 'r', 'both')); self.num(q + '/power', h.get('power'), 0, 3); self.num(q + '/stop', h.get('stop'), 0, .5); self.num(q + '/spark', h.get('spark'), 0, 10)
+            for k in ('by', 'to'):
+                if h.get(k) not in fly: self.bad(f'{q}/{k}', 'fly로 나는 인물(flyer)의 배우 id여야 합니다')
+            if h.get('by') == h.get('to'): self.bad(q, '때리는 사람과 맞는 사람이 같습니다')
     def fx(self, w, xs, names):
         self.ids(w, xs)
         for x in xs:
@@ -215,7 +228,7 @@ class V:
         inset = {i.get('id') for i in items}; names = inset | {a.get('id') for a in actors}; course = self.items(w + '/course', s.get('course')); last = -1; spots = names | {'course'} if course else names
         for i, k in enumerate(course): last = self.times(f'{w}/course/{i}', k, last); self.vec(f'{w}/course/{i}/pos', k.get('pos'), True); self.one(f'{w}/course/{i}/hard', k.get('hard'), (True, False))
         if len(course) == 1: self.bad(w + '/course', '키가 두 개 이상 필요합니다')
-        self.fx(w + '/fx', self.items(w + '/fx', s.get('fx')), spots)
+        self.fx(w + '/fx', self.items(w + '/fx', s.get('fx')), spots); self.hits(w + '/hits', self.items(w + '/hits', s.get('hits')), actors, world)
         for a in actors:
             if a.get('id') == 'course': self.bad(w, 'course는 길의 이름이라 배우에 쓸 수 없습니다')
             if a.get('id') in inset: self.bad(w, f'"{a.get("id")}"은(는) 세트에 이미 있는 이름입니다. overrides로 바꾸세요')
@@ -244,7 +257,7 @@ class V:
         for n, x in enumerate(shots + takes):   # takes: 같은 장면을 다른 앵글로 찍은 컷. 편집본에서만 쓴다
             q = f'{w}/{"shots" if n < len(shots) else "takes"}/{x.get("id")}'; self.num(q + '/end', x.get('end'), .1, 600, True)
             if n >= len(shots): last = x['start'] if isinstance(x.get('start'), (int, float)) else 0; self.num(q + '/start', x.get('start'), 0, 600, True)
-            self.one(q + '/status', x.get('status'), STATUS); self.text(q + '/action', x.get('action'), 600); self.text(q + '/prompt', x.get('prompt'), 4000); self.one(q + '/model', x.get('model'), ('kling-4.0', 'kling-4.5'))
+            self.one(q + '/status', x.get('status'), STATUS); self.one(q + '/figures', x.get('figures'), ('simple', 'detailed', 'core')); self.text(q + '/action', x.get('action'), 600); self.text(q + '/prompt', x.get('prompt'), 4000); self.one(q + '/model', x.get('model'), ('kling-4.0', 'kling-4.5'))
             if isinstance(x.get('end'), (int, float)):
                 if x['end'] - last < .1: self.bad(q, '컷 길이가 0.1초보다 짧습니다')
                 last = x['end']
@@ -328,7 +341,7 @@ class V:
         for x in xs: q = f'{w}/lines/{x.get("id")}'; self.num(q + '/t', x.get('t'), 0, 36000, True); self.num(q + '/end', x.get('end'), x['t'] if isinstance(x.get('t'), (int, float)) else 0, 36000, True); self.text(q + '/who', x.get('who'), 80); [self.text(f'{q}/{k}', x.get(k), n) for k, n in (('text', 600), ('voice', 200), ('act', 400))]; self.one(q + '/lang', x.get('lang'), LANGS); self.one(q + '/off', x.get('off'), (True, False))
         for x in xs:
             if x.get('of') is not None and world['assets'].get(x['of'], {}).get('kind') != 'person': self.bad(f'{w}/lines/{x.get("id")}/of', '보관함에 있는 인물의 id여야 합니다')
-        self.one(w + '/callBy', f.get('callBy'), ('image', 'element')); self.one(w + '/figures', f.get('figures'), ('simple', 'detailed'))
+        self.one(w + '/callBy', f.get('callBy'), ('image', 'element')); self.one(w + '/figures', f.get('figures'), ('simple', 'detailed', 'core'))
         r = f.get('ref')
         if r is not None:
             if not isinstance(r, dict) or not isinstance(r.get('file'), str) or not MP4.match(r['file']): self.bad(w + '/ref', '가져온 원본 영상이 아닙니다')

@@ -47,3 +47,14 @@ export function withMotions(a, lib, duration) {
     const f = read(m.clip.data, at(m, t) * FPS); if (m.go) qa.setFromAxisAngle(UP, rad(turn(m, t))).multiply(qb.fromArray(f, 3)).toArray(f, 3); return [{ w, f }];
   });
 }
+
+/** 하늘을 나는 인물의 동작들. 이동은 fly가 맡고 자세만 준다. from은 자료 안의 시작 초, turn은 몸을 돌려 세우는 각도. 뒤의 동작이 앞의 동작을 덮는다. */
+export function airMotions(a, lib) {
+  const list = (a.motions ?? []).map(m => ({ ...m, clip: lib?.[m.use] })).filter(m => m.clip?.data).sort((x, y) => x.t - y.t);
+  list.forEach((m, i) => {
+    const long = (m.clip.data.n - 1) / FPS, speed = m.speed ?? 1, from = m.from ?? 0, next = list[i + 1]; m.at = t => m.clip.loop ? (from + Math.max(0, t - m.t) * speed) % long : clamp(from + (t - m.t) * speed, 0, long);
+    m.blend ??= .12; m.end = m.until ?? (m.clip.loop ? next?.t ?? 1e9 : m.t + (long - from) / speed); m.meets = !!next && next.t < m.end + .05; m.gone = m.meets ? next.t + (next.blend ?? .12) : m.end + (m.out ?? .2);
+    const A = read(m.clip.data, m.at(m.t) * FPS), B = read(m.clip.data, m.at(m.end) * FPS); m.sway = t => { const f = read(m.clip.data, m.at(t) * FPS), u = clamp((t - m.t) / (m.end - m.t), 0, 1); return [0, 1, 2].map(k => f[k] - lerp(A[k], B[k], u)); }; m.frame = t => read(m.clip.data, m.at(t) * FPS);
+  });
+  return t => list.filter(m => t >= m.t && t < m.gone).map(m => ({ m, w: (m.t <= 0 ? 1 : smooth((t - m.t) / m.blend)) * (m.meets ? 1 : 1 - smooth((t - m.end) / (m.out ?? .2))), f: m.frame(t), sway: m.sway(t) }));
+}

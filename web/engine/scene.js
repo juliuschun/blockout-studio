@@ -9,6 +9,7 @@ import { bake, fingerprint } from './physics.js';
 import { solve, apply } from './camera.js';
 import { buildCourse, flyTrack } from './flight.js';
 import { buildFx, buildRush, skyDome, SUN, waterMaterial } from './sky.js';
+import { buildWarp, settle, sparks } from './duel.js';
 import { buildBall, drawBall, planBall } from './ball.js';
 
 const G = 9.81, UP = new THREE.Vector3(0, 1, 0);
@@ -70,6 +71,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
 
   await loadModels(actors.map(a => a.def));
   await load(actors.flatMap(a => (a.motions ?? []).map(m => m.use)), lib.motions);
+  f.motions = lib.motions; f.hits = (scene.hits ?? []).map(h => ({ ...h })).sort((x, y) => x.t - y.t); f.warp = buildWarp(f.hits);
   f.course = scene.course?.length ? buildCourse(scene.course, duration) : null;
   for (const a of actors) { a.track = a.fly?.length ? flyTrack(a, f.course, duration) : keyTrack(a, duration); if (a.def.kind === 'person' && !['athlete', 'flyer'].includes(a.def.body)) withMotions(a, lib.motions, duration); a.rides = a.keys?.some(k => k.ride); }
 
@@ -119,10 +121,13 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   const wide = set.ground?.size ?? 900; f.water = set.ground?.water ? waterMaterial(L, f.ground.color, sunDir) : null;
   if (f.ground.y !== null) { const g = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), f.water ?? material(f.ground.color)); g.position.y = f.ground.y; g.receiveShadow = true; g.userData.actor = null; S.add(g); }
 
+  // 인물의 모습은 작품이 정하고, 컷에 figures가 있으면 그 컷에서만 바뀐다. 뼈와 동작은 같고 겉만 다르다
+  const usual = figures ?? 'simple', looks = [...new Set([usual, ...[...shots, ...(scene.takes ?? [])].map(s => s.figures ?? usual)])];
+  const wear = (a, look) => { const r = a.rigs?.[look]; if (r && r !== a.rig) { a.rig.group.removeFromParent(); a.rig = r; a.group.add(r.group); } };
   for (const a of actors) {
     const color = a.color ?? a.def.color, root = a.group = new THREE.Group(); root.userData.actor = a.id; S.add(root);
     if (a.ball?.length) { a.rig3 = buildBall(a.def, color ?? '#e0762f'); root.add(a.rig3.group); }
-    else if (a.def.kind === 'person') { a.rig = buildPerson(a.def, color ?? '#e11', figures); root.add(a.rig.group); }
+    else if (a.def.kind === 'person') { a.rigs = Object.fromEntries(looks.map(k => [k, buildPerson(a.def, color ?? '#e11', k)])); a.rig = a.rigs[looks[0]]; root.add(a.rig.group); }
     else { const b = buildModel(a.def) ?? buildParts(a.def.parts ?? [], color); a.spin = b.spin; a.inner = b.group; root.add(b.group); if (a.def.wheels) a.roll = buildWheels(b.group, a.def.wheels); }
     if (a.scale) Array.isArray(a.scale) ? root.scale.set(...a.scale) : root.scale.setScalar(a.scale);
     a.poses = (a.keys ?? []).filter(k => k.pose || k.ride).map(k => ({ t: k.t, blend: k.blend, pose: k.pose ?? (f.byId.get(k.ride)?.def.pose ?? 'drive') }));
@@ -133,9 +138,14 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   }
 
   // 운동선수의 발자국과 공의 길은 한 번만 계산한다. 공이 사람을 따라가므로 사람이 먼저다.
-  for (const a of actors) a.rig?.plan?.(a, duration);
+  for (const a of actors) for (const r of Object.values(a.rigs ?? {})) r.plan?.(a, duration, f);
   for (const a of actors) if (a.ball?.length) { a.play = planBall(f, a); a.track = { ...a.track, pos: a.play.pos }; }
-  const effects = buildFx(f, scene.fx), rush = scene.course || scene.fx ? buildRush(f) : null;
+  // 두 사람의 합: 닿는 순간마다 자리를 맞추고, 멈춤을 넣은 시간으로 바꾼다
+  // 몸의 방향은 자리를 맞추기 전의 길로 정한다. 맞춘 자리를 쓰면 서로 밀어내며 몸이 돌아간다
+  f.foeOf = (a, t) => { const T = f.byId.get(a.foe)?.flight; return T ? (T.plain ?? T.pos)(t) : null; }; for (const a of actors) if (a.fly) a.flight = a.track;
+  f.stance = (a, t) => { a.group.position.set(...a.track.pos(t)); a.group.quaternion.identity(); return a.rig.stance(a, t, { film: f, look: [0, 0], foe: f.foeOf(a, t) }); };
+  if (f.hits.length) { settle(f, f.hits); for (const id of new Set(f.hits.flatMap(h => [h.by, h.to]))) { const a = f.byId.get(id), T = a.flight = a.track; a.track = { ...T, pos: t => T.pos(f.warp(t)), speed: t => T.speed(f.warp(t)), frame: t => T.frame(f.warp(t)), yaw: t => T.yaw(f.warp(t)) }; } }
+  const effects = buildFx(f, [...(scene.fx ?? []), ...sparks(f.hits)]), rush = scene.course || scene.fx ? buildRush(f) : null;
   const balls = actors.filter(a => a.play);
   const handsOf = (a, t) => {
     const out = [null, null]; for (const b of balls) b.play.hands(a, t).forEach((h, i) => { if (h && h.w > (out[i]?.w ?? 0)) out[i] = h; });
@@ -144,6 +154,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   };
 
   f.poseWorld = t => {
+    if (looks.length > 1) for (const a of actors) wear(a, f.shotOf(t).figures ?? usual);
     SUN.value.copy(sunDir); effects.draw(t); if (f.water) f.water.uniforms.t.value = t;
     if (rush) { const s = f.shotOf(t), e = f.camera(t).eye, b = f.camera(Math.max(s.start, t - .02)).eye, c = f.camera(Math.max(s.start, t - .02) + .02).eye; rush(s.camera?.rush ?? 0, e, sub(c, b).map(v => v / .02)); }
     for (const a of actors) {
@@ -159,7 +170,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
           const to = f.target(l.at, t), d = sub(to, add(p.pos, [0, (a.def.height ?? 1.75) * .93, 0])), yaw = ((deg(Math.atan2(d[2], d[0])) - (p.yaw ?? 0) + 540) % 360 + 360) % 360 - 180;
           look = mix(look, [rad(clamp(yaw, -80, 80)), rad(clamp(deg(Math.atan2(d[1], Math.hypot(d[0], d[2]))), -45, 45))], w);
         }
-        if (a.rig.flyer) { a.group.quaternion.identity(); a.rig.play(a, t, { film: f, look, foe: a.foe ? f.target(a.foe, t) : null }); continue; }
+        if (a.rig.flyer) { a.group.quaternion.identity(); a.rig.play(a, t, { film: f, look, foe: a.foe ? (f.hits.length ? f.foeOf(a, f.warp(t)) : f.target(a.foe, t)) : null }); continue; }
         if (a.rig.play) { a.rig.play(a, t, { look, hands: handsOf(a, t) }); continue; }
         const gone = p.physical, sp = gone || p.riding ? 0 : a.track.speed(t);
         a.rig.pose(gone ? poseAt([{ t: -9, pose: 'fall' }], t) : poseAt(a.poses, t), { t, speed: sp, phase: a.track.phase(t), lift, air, look, seed: a.seed, clips: gone || p.riding ? null : a.clips?.(t) });
@@ -186,6 +197,6 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   /** 컷의 처음과 끝을 검은 화면으로 잇는다. */
   const dark = (s, t) => { const i = s.fade?.in ?? 0, o = s.fade?.out ?? 0; return clamp(1 - Math.min(i ? (t - s.start) / i : 1, o ? (s.end - 1 / fps - t) / o : 1), 0, 1); };
   f.pose = t => { f.now = t; const c = f.camera(t), k = dark(f.shotOf(t), t); veil.visible = k > .001; veil.material.opacity = k; apply(f.cam, c, width / height); f.poseWorld(t); f.light(c.look, len(sub(c.look, c.eye))); return c; };
-  f.dispose = () => S.traverse(o => { for (let p = o; p; p = p.parent) if (p.userData.shared) return; /* 모델은 여러 장면이 함께 쓴다 */ o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } o.shadow?.map?.dispose(); });
+  f.dispose = () => [S, ...actors.flatMap(a => Object.values(a.rigs ?? {}).filter(r => r !== a.rig).map(r => r.group))].forEach(x => x.traverse(o => { for (let p = o; p; p = p.parent) if (p.userData.shared) return; /* 모델은 여러 장면이 함께 쓴다 */ o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } o.shadow?.map?.dispose(); }));
   return f;
 }

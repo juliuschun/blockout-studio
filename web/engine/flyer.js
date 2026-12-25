@@ -2,6 +2,8 @@
 import * as simple from './simple.js';
 import { THREE, clamp, curve, lerp, rad, smooth } from './math.js';
 import { basis } from './flight.js';
+import { airMotions } from './motion.js';
+import { jolt, raise } from './duel.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), DOWN = V(0, -1, 0);
 // pitch: 90이면 머리가 가는 쪽으로 엎드려 날고 0이면 선다. roll: 가는 방향을 축으로 구르기. face: 1이면 상대(foe)를 본다. boost: 꼬리빛의 세기
 // 팔 [앞으로 들기, 옆으로 벌리기, 팔꿈치], 다리 [앞으로 들기, 옆으로 벌리기, 무릎]
@@ -52,6 +54,11 @@ function simpleLimbs({ mat, k, b, thigh, shin, foot, arm, fore }) {
   down(thigh, .084, .056, .46, .006); down(shin, .056, .036, .46, .01); down(arm, .056, .041, .3); down(fore, .04, .028, .35, .004); foot.add(simple.foot(.22 * k, .07 * k, .085 * k * b, mat));
 }
 
+/** 팔다리 없는 모습. 머리 쪽이 가늘고 가슴에 밝은 표시가 하나 있어 앞뒤, 위아래, 구르기만 읽힌다. */
+function coreBody({ mat, k, b, hr, torso, chest, neck, head, root }) {
+  simpleBody({ mat, k, b, hr, torso, root, chest, neck, head }); const m = new THREE.Mesh(new THREE.SphereGeometry(.075 * k, 20, 14).scale(.45, 1.5, 1), new THREE.MeshBasicMaterial({ color: '#fff6e2' })); m.position.set(.125 * k * b, torso * .72, 0); m.rotation.z = -.06; chest.add(m);
+}
+
 export function buildFlyer(asset, tint, figures) {
   // figures가 detailed일 때만 손가락, 얼굴, 머리카락, 옷을 붙인다. 기본은 영상 모델이 겉모양까지 베끼지 않게 매끈한 덩어리로 둔다
   const full = figures === 'detailed', put = full ? part : geo => new THREE.Mesh(geo);
@@ -84,7 +91,7 @@ export function buildFlyer(asset, tint, figures) {
   // 이마와 귀 앞으로 내려온 끝: 머리 선이 모자처럼 반듯하지 않게
   for (const [z, l, tilt] of [[-.62, .44, .5], [-.42, .34, .25], [-.2, .5, .2], [.04, .3, -.1], [.24, .42, -.3], [.46, .36, -.35], [.64, .46, -.5]]) { const m = put(new THREE.ConeGeometry(hr * .15, hr * l, 4).rotateX(Math.PI).translate(0, -hr * l / 2, 0), hair, head, false); m.scale.setScalar(1.3); m.position.set(hr * (.86 - z * z * .55), hr * 1.93, hr * z); m.rotation.set(tilt, 0, .42); }
   for (const e of [-1, 1]) { const m = put(new THREE.ConeGeometry(hr * .17, hr * .62, 4).rotateX(Math.PI).scale(1, 1, .5).translate(0, -hr * .28, 0), hair, head, false); m.position.set(hr * .18, hr * 1.62, e * hr * .8); }
-  const locks = []; if (!full) simpleBody({ mat: easyMat(asset.plain ?? tint), k, b, hr, torso, root, chest, neck, head });
+  const locks = []; if (figures === 'core') coreBody({ mat: easyMat(asset.plain ?? tint), k, b, hr, torso, root, chest, neck, head }); else if (!full) simpleBody({ mat: easyMat(asset.plain ?? tint), k, b, hr, torso, root, chest, neck, head });
   for (let i = 0; full && i < 22; i++) {
     const u = i / 22, a = i * 2.39996, q = Math.sqrt(u), p = V(-hr * (.1 + .72 * q * Math.max(0, .3 - Math.cos(a) * .7)) + Math.cos(a) * hr * .5 * q, hr * (2.05 - q * q * .62), Math.sin(a) * hr * .78 * q), l = hr * (long ? 1.5 + 1.1 * ((i * 7) % 5) / 5 : .8 + .55 * ((i * 7) % 5) / 5);
     const m = put(new THREE.ConeGeometry(hr * .24, l, 5).translate(0, l / 2, 0), hair, head); m.position.copy(p); locks.push({ m, p, k: i, out: p.clone().sub(V(-hr * .1, hr * 1.1, 0)).normalize() });
@@ -101,7 +108,7 @@ export function buildFlyer(asset, tint, figures) {
     put(limb([[.001, -.04 * k], [.043 * k, 0], [.05 * k, .07 * k], [.036 * k, .2 * k], [.03 * k, .27 * k], [.001, .29 * k]], b, b), asset.bare ? skin : suit, fore);
     put(limb([[.052 * k, .08 * k], [.056 * k, .1 * k], [.043 * k, .22 * k], [.039 * k, .26 * k], [.001, .27 * k]], b, b), trim, fore);
     const palm = put(new THREE.BoxGeometry(.034 * k, .085 * k, .076 * k, 2, 2, 2).translate(0, -.045 * k, 0), skin, hand), fingers = [0, 1, 2, 3].map(i => { const f = G(hand), h2 = G(f); f.position.set(0, -.085 * k, (i - 1.5) * .02 * k); h2.position.y = -.036 * k; for (const [o, l] of [[f, .036], [h2, .036]]) put(new THREE.CapsuleGeometry(.0098 * k, l * k, 4, 8).translate(0, -l * k / 2, 0), skin, o, false); return [f, h2]; }), th = put(new THREE.CapsuleGeometry(.011 * k, .05 * k, 4, 8).translate(0, -.025 * k, 0), skin, hand, false); th.position.set(.012 * k, -.03 * k, -s * .036 * k); void palm;
-    if (!full) simpleLimbs({ mat: easyMat(asset.plain ?? tint), k, b, thigh, shin, foot, arm, fore });
+    if (!full && figures !== 'core') simpleLimbs({ mat: easyMat(asset.plain ?? tint), k, b, thigh, shin, foot, arm, fore });
     return { s, thigh, shin, foot, arm, fore, hand, fingers: full ? fingers : [], th };
   });
   // 옷자락: 붙은 곳, 폭, 길이, 색. lining을 주면 안감 색이 다르다. 긴 머리도 같은 바람을 탄다
@@ -114,32 +121,73 @@ export function buildFlyer(asset, tint, figures) {
 }` }), g, false); star.castShadow = star.receiveShadow = false; star.renderOrder = 6; star.raycast = () => {}; star.userData.fx = true;
   const tip = (o, p) => { const x = G(o); x.position.set(...p); return x; };
   const rig = { group: g, height: H, flyer: true, pose() {}, spots: { handL: tip(L[0].hand, [0, -.07 * k, 0]), handR: tip(L[1].hand, [0, -.07 * k, 0]), footL: tip(L[0].foot, [.05 * k, -.06 * k, 0]), footR: tip(L[1].foot, [.05 * k, -.06 * k, 0]), kneeL: L[0].shin, kneeR: L[1].shin, head } };
-  rig.plan = (a, dur) => { a.joint = jointTrack(a.joints); a.reaches = (a.actions ?? []).filter(x => x.do === 'reach'); a.dur = dur; };
+  Object.assign(rig, { chest }); Object.assign(rig.spots, { chest: tip(chest, [0, .36 * k, 0]), belly: tip(chest, [0, .13 * k, 0]), face: tip(head, [0, hr * 1.12, 0]) }); L.forEach((m, i) => { rig.spots['fore' + 'LR'[i]] = tip(m.fore, [0, -.17 * k, 0]); rig.spots['shin' + 'LR'[i]] = tip(m.shin, [0, -.3 * k, 0]); });
+  rig.plan = (a, dur, film) => {
+    a.joint = jointTrack(a.joints); a.reaches = (a.actions ?? []).filter(x => x.do === 'reach'); a.dur = dur; a.clipsAt = airMotions(a, film.motions); a.hurts = film.hits.filter(h => h.to === a.id); a.strikes = film.hits.filter(h => h.by === a.id);
+    const K = a.tilt?.length ? a.tilt : [{ t: 0 }]; a.tilts = ['yaw', 'pitch', 'roll'].map(n => curve(K.map(x => x.t), K.map(x => x[n] ?? 0)));
+  };
   const Q = (d, u, p) => { const A = rad(p), h = d.clone().multiplyScalar(Math.sin(A)).addScaledVector(u, Math.cos(A)), f = d.clone().multiplyScalar(Math.cos(A)).addScaledVector(u, -Math.sin(A)); return new THREE.Quaternion().setFromRotationMatrix(basis(f, h)); };
   /** 몸 전체의 방향. */
   rig.quat = (a, t, foe, J = a.joint(t)) => {
-    const F = a.track.frame(t), u = F.up.clone().applyAxisAngle(F.dir, rad(J.roll)), q = Q(F.dir, u, J.pitch); if (!foe || J.face < .001) return q;
-    const d = V(...foe).sub(V(...a.track.pos(t))); if (d.lengthSq() < 1e-4) return q; d.normalize(); const w = V(0, 1, 0).addScaledVector(d, -d.y); if (w.lengthSq() < .02) w.copy(F.up); w.normalize().applyAxisAngle(d, rad(J.roll)); return q.slerp(Q(d, w, J.pitch), clamp(J.face, 0, 1));
+    const F = a.flight.frame(t), u = F.up.clone().applyAxisAngle(F.dir, rad(J.roll)), q = Q(F.dir, u, J.pitch); if (!foe || J.face < .001) return q;
+    const d = V(...foe).sub(V(...(a.flight.plain ?? a.flight.pos)(t))); if (d.lengthSq() < 1e-4) return q; d.normalize(); const w = V(0, 1, 0).addScaledVector(d, -d.y); if (w.lengthSq() < .02) w.copy(F.up); w.normalize().applyAxisAngle(d, rad(J.roll)); return q.slerp(Q(d, w, J.pitch), clamp(J.face, 0, 1));
   };
-  rig.play = (a, t, { film, look, foe }) => {
-    const J = a.joint(t), s0 = a.track.since(t), v0 = a.track.speed(s0), at = s => s >= s0 ? V(...a.track.pos(s)) : V(...a.track.pos(s0)).addScaledVector(a.track.frame(s0).dir, (s - s0) * v0), P = at(t), v = a.track.speed(t), q = rig.quat(a, t, foe, J), sway = Math.sin(t * 31 + a.seed) * clamp(v / 140, 0, 1) * 1.6;
-    root.quaternion.copy(q); chest.position.y = .1 * k; chest.rotation.set(rad(J.side), -rad(J.twist), -rad(J.lean), 'YXZ'); neck.rotation.set(0, 0, 0);
+  const E4 = i => 3 + 4 * i, BONES = [['chest', 1], ['head', 2], ['thigh0', 3], ['shin0', 4], ['foot0', 5], ['thigh1', 6], ['shin1', 7], ['foot1', 8], ['arm0', 9], ['fore0', 10], ['arm1', 11], ['fore1', 12]].map(([n, i]) => [n === 'chest' ? chest : n === 'head' ? head : L[+n.at(-1)][n.slice(0, -1)], i]), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  /** 몸이 상대를 보고 바로 선 방향. 녹화된 동작은 이 위에서 움직인다. 상대가 위나 아래에 있어도 몸은 조금만 기운다. */
+  const facing = (a, t, foe) => {
+    const F = a.flight.frame(t), d = foe ? V(...foe).sub(V(...(a.flight.plain ?? a.flight.pos)(t))) : F.dir.clone(); d.y *= .4; if (d.lengthSq() < 1e-4) d.copy(F.dir); d.normalize(); const w = V(0, 1, 0).addScaledVector(d, -d.y); if (w.lengthSq() < .02) w.copy(F.up).addScaledVector(d, -F.up.dot(d)); w.normalize();
+    const [y, p, r] = a.tilts.map(f => f(t)); return Q(d, w, 0).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(r), -rad(y), -rad(p), 'YZX')));
+  };
+  rig.facing = facing;
+  /** 손목을 자리 to로 보낸다. pole은 팔꿈치가 향하는 쪽(가슴 기준). */
+  const armTo = (m, to, w, pole = V(-.3, -.8, m.s * .5)) => {
+    const p = chest.worldToLocal(to.clone()).sub(m.arm.position), D = clamp(p.length(), .12 * k, (armL + foreL) * .995), d = p.normalize(), c = clamp((armL * armL + D * D - foreL * foreL) / (2 * armL * D), -1, 1); pole.addScaledVector(d, -pole.dot(d)).normalize();
+    const el = d.clone().multiplyScalar(armL * c).addScaledVector(pole, armL * Math.sqrt(1 - c * c)), wr = d.clone().multiplyScalar(D), q1 = new THREE.Quaternion().setFromUnitVectors(DOWN, el.clone().normalize()), q2 = q1.clone().invert().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, wr.sub(el).normalize()));
+    m.arm.quaternion.slerp(q1, w); m.fore.quaternion.slerp(q2, w);
+  };
+  /** 뼈 하나를 세상 기준으로 돌린다. */
+  const swing = (o, axis, angle) => { if (axis.lengthSq() < 1e-6) return; o.parent.getWorldQuaternion(qa); const local = axis.clone().normalize().applyQuaternion(qa.invert()); o.quaternion.premultiply(qb.setFromAxisAngle(local, angle)); o.updateWorldMatrix(false, true); };
+  /** 시각 t의 뼈를 세운다. 자세(joints) 위에 녹화된 동작, 막기, 맞은 충격을 차례로 얹는다. */
+  rig.stance = (a, t, { film, look, foe }) => {
+    const J = a.joint(t), v = a.flight.speed(t), q = rig.quat(a, t, foe, J), sway = Math.sin(t * 31 + a.seed) * clamp(v / 140, 0, 1) * 1.6;
+    root.quaternion.copy(q); root.position.set(0, 0, 0); chest.position.y = .1 * k; chest.rotation.set(rad(J.side), -rad(J.twist), -rad(J.lean), 'YXZ'); neck.rotation.set(0, 0, 0);
     head.rotation.set(0, -rad(J.head[0]) - (look?.[0] ?? 0), rad(J.head[1]), 'YZX');
     L.forEach((m, i) => {
       const A = i ? J.armR : J.armL, B = i ? J.legR : J.legL;
       m.arm.rotation.set(-m.s * rad(A[1]), 0, rad(A[0] + sway), 'ZXY'); m.fore.rotation.set(0, 0, rad(A[2])); m.thigh.rotation.set(-m.s * rad(B[1]), 0, rad(B[0] - sway * .7), 'ZXY'); m.shin.rotation.set(0, 0, -rad(B[2])); m.foot.rotation.set(0, 0, -rad(lerp(48, 6, clamp(1 - J.pitch / 60, 0, 1))));
       for (const [f, h] of m.fingers) { f.rotation.z = J.fist * 1.35 + .12; h.rotation.z = J.fist * 1.6 + .15; } m.th.rotation.set(m.s * lerp(.8, -.3, J.fist), 0, lerp(.1, .7, J.fist));
     });
-    // 손을 상대나 자리에 댄다
-    for (const x of a.reaches) {
-      const w = smooth((t - x.t) / (x.blend ?? .08)) * (1 - smooth((t - (x.until ?? x.t + .3)) / .12)); if (w <= 0) continue; (g.parent ?? g).updateMatrixWorld(true); const limb = x.part && film.byId.get(x.at)?.rig?.spots?.[x.part], to = (limb ? limb.getWorldPosition(V()) : V(...film.target(x.at, t))).add(V(...(x.off ?? [0, 0, 0]))); // part는 목록에서 앞에 있는 배우의 손과 발
-      for (const i of x.hand === 'both' ? [0, 1] : x.hand === 'l' ? [0] : [1]) {
-        const m = L[i], p = chest.worldToLocal(to.clone()).sub(m.arm.position), D = clamp(p.length(), .12 * k, (armL + foreL) * .995), d = p.normalize(), c = clamp((armL * armL + D * D - foreL * foreL) / (2 * armL * D), -1, 1), pole = V(-.3, -.8, m.s * .5); pole.addScaledVector(d, -pole.dot(d)).normalize();
-        const el = d.clone().multiplyScalar(armL * c).addScaledVector(pole, armL * Math.sqrt(1 - c * c)), wr = d.clone().multiplyScalar(D), q1 = new THREE.Quaternion().setFromUnitVectors(DOWN, el.clone().normalize()), q2 = q1.clone().invert().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, wr.sub(el).normalize()));
-        m.arm.quaternion.slerp(q1, w); m.fore.quaternion.slerp(q2, w);
+    const clips = a.clipsAt(t);
+    if (clips.length) {
+      const F = facing(a, t, foe); let off = V();
+      for (const { m, w, f, sway: s } of clips) {
+        const Y = qb.setFromAxisAngle(V(0, 1, 0), -rad(m.turn ?? m.aim ?? 0)).clone(), G = F.clone().multiply(Y); root.quaternion.slerp(G.clone().multiply(qa.fromArray(f, E4(0))), w); for (const [o, i] of BONES) o.quaternion.slerp(qa.fromArray(f, E4(i)), w);
+        off.lerp(V(...s).multiplyScalar(.98 * k * (m.sway0 ?? .6)).applyQuaternion(G), w);
       }
+      root.position.copy(off);
     }
     (g.parent ?? g).updateMatrixWorld(true);
+    // 맞은 충격: 몸통이 먼저 꺾이고 머리와 팔다리는 늦게 따라온다
+    for (const h of a.hurts) {
+      const e = t - h.t, P = (h.power ?? .5) * (h.block ? .35 : 1); if (e <= 0 || e > 1 || !P || !h.dir) continue; const tilt = V(0, 1, 0).cross(h.dir), a0 = jolt(e), a1 = jolt(e - .04, .2), low = h.on === 'belly' ? -1 : 1;
+      swing(root, tilt, a0 * P * .22 * low); swing(chest, tilt, a0 * P * .42 * low); swing(head, tilt, (a1 * .7 - a0 * .35) * P * low);
+      L.forEach(m => { for (const [o, n] of [[m.arm, .8], [m.thigh, .5]]) { const d = DOWN.clone().transformDirection(o.matrixWorld); swing(o, d.cross(h.dir.clone().negate()), a1 * P * n); } });
+    }
+    // 막기: 닿을 자리로 팔뚝을 먼저 보낸다
+    for (const h of a.hurts) if (h.block && h.near) {
+      const w = raise(t - h.t); if (w <= 0) continue; const p = chest.localToWorld(h.near.clone()), up = h.up.clone().transformDirection(chest.matrixWorld);
+      for (const i of h.block === 'both' ? [0, 1] : h.block === 'l' ? [0] : [1]) { const side = V(0, 0, L[i].s).transformDirection(chest.matrixWorld); armTo(L[i], p.clone().addScaledVector(up, .08 * k).addScaledVector(side, (h.block === 'both' ? -.02 : -.05) * k), w, V(.1, -1, L[i].s * .35)); }
+    }
+    // 손을 상대나 자리에 댄다
+    for (const x of a.reaches) {
+      const w = smooth((t - x.t) / (x.blend ?? .08)) * (1 - smooth((t - (x.until ?? x.t + .3)) / .12)); if (w <= 0) continue; const limb = x.part && film.byId.get(x.at)?.rig?.spots?.[x.part], to = (limb ? limb.getWorldPosition(V()) : V(...film.target(x.at, t))).add(V(...(x.off ?? [0, 0, 0]))); // part는 목록에서 앞에 있는 배우의 손과 발
+      for (const i of x.hand === 'both' ? [0, 1] : x.hand === 'l' ? [0] : [1]) armTo(L[i], to, w);
+    }
+    (g.parent ?? g).updateMatrixWorld(true);
+    return { J, q: clips.length ? root.quaternion.clone() : q };
+  };
+  rig.play = (a, t, { film, look, foe }) => {
+    const { J, q } = rig.stance(a, film.warp(t), { film, look, foe }), s0 = a.track.since(t), v0 = a.track.speed(s0), at = s => s >= s0 ? V(...a.track.pos(s)) : V(...a.track.pos(s0)).addScaledVector(a.track.frame(s0).dir, (s - s0) * v0), P = at(t), v = a.track.speed(t);
     // 바람: 느리면 아래로, 빠르면 온 길로 눕는다
     const wind = s => { const x = at(s - .02).sub(at(s + .02)).divideScalar(.04), n = x.length(); return x.divideScalar(Math.max(n, 1e-3)).multiplyScalar(smooth(n / 14)).add(V(0, -1 + smooth(n / 14), 0)).normalize(); };
     const inv = q.clone().multiply(chest.quaternion).multiply(head.quaternion).invert(), w0 = wind(t).applyQuaternion(inv);

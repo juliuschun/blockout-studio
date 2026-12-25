@@ -36,7 +36,9 @@
   - `fly`: `[{ t, at:[앞, 위, 오른쪽] 또는 pos:[x,y,z], hard, cut }]`. `at`은 씬의 큰 길 `course`(`[{ t, pos, hard }]`)를 타고 가는 자리입니다. 여럿이 함께 빠르게 날 때는 course 하나를 먼저 만들고, 각자는 그 둘레의 몇 m만 at으로 움직입니다. `hard:true`는 튕기듯 방향이 꺾이는 키, `cut:true`는 컷이 바뀌는 순간 다른 자리로 옮기는 키입니다(화면에 보이는 중에는 쓰지 않음).
   - `joints`의 `as`: dash dart(몸을 곧게 편 전속력) reach hover brace tuck plant(딛기) spring cock(힘 모으기) punch kick guard palm blown(날려 감) cast(쏘기). 덮는 값은 운동선수와 같고, `roll`은 이어서 돌리려면 360씩 더해 갑니다. `face` 0~1은 `foe`(상대 배우 id) 쪽으로 몸을 돌리는 정도, `boost`는 꼬리빛 세기, `fist` 0~1.
   - `trail`: 꼬리빛이 남는 초, 또는 `[[시각, 초], …]`. 멀리서 찍는 컷은 길게, 가까운 컷은 짧게.
-  - 닿는 순간은 `actions`의 `{ do:"reach", t, until, at:"상대 id", part:"handR", hand:"l", off:[x,y,z] }`로 맞춥니다. part는 handL handR footL footR kneeL kneeR head.
+  - 닿는 순간은 `actions`의 `{ do:"reach", t, until, at:"상대 id", part:"handR", hand:"l", off:[x,y,z] }`로 맞춥니다. part는 handL handR footL footR kneeL kneeR shinL shinR foreL foreR head face chest belly.
+  - 녹화된 사람 동작: flyer도 `motions`를 씁니다. `[{ t, use, until, speed, from, blend, out }]`. `from`은 자료의 몇 초부터 쓸지, `out`은 끝날 때 joints로 돌아가는 초입니다. 동작은 자세만 맡고 이동은 `fly`가 맡으므로 발이 바닥에 묶이지 않습니다. 겹치면 뒤에 적은 것이 앞을 덮습니다. 팔다리가 중요한 가까운 격투는 joints로 지어내지 말고 box, kick, jump-kick 같은 녹화 동작을 씁니다. `fight-`로 시작하는 동작이 있으면 그것을 먼저 씁니다. `tilt`: `[{ t, yaw, pitch, roll }]`은 몸 전체에 더하는 회전입니다.
+  - 가까운 격투: 씬의 `hits`에 `[{ t, by, with, to, on, block, power, stop, spark }]`를 적으면 그 순간 정확히 닿게 두 사람의 자리와 방향이 저절로 맞습니다. `by`가 때리는 배우, `with`가 부위(handR, footL, shinL…), `to`가 맞는 배우, `on`이 맞는 곳(face, chest, belly), `block`은 막는 팔 l r both, `power` 0~3은 맞은 몸이 꺾이는 정도, `stop`은 닿은 채 멈추는 초(큰 타격만 .05~.12), `spark`는 충돌 표시 크기입니다. 때리는 동작의 정점이 `t`에 오게 motions의 t를 잡고(시작 = t - (정점 - from) / speed), 두 배우 모두 `foe`를 서로로 적습니다.
 - `pose`: stand sit sit-floor drive ride crouch kneel lie prone crawl fall hands-up arms-crossed point reach phone carry push fight bound(팔이 뒤로 묶임). 다음 pose 키까지 유지됩니다.
 - `ride`: 탈것이나 가구의 배우 id, `seat`: 자리 이름. ride가 있는 키부터 ride가 없는 다음 키 0.7초 전까지 함께 움직입니다. 타기 직전 키의 pos는 문 옆에 둡니다.
 - `show`: `[[처음 초, 끝 초], …]`. 배우나 물건을 그 시간에만 보입니다. 불길, 연기, 나중에 나타나는 물건에 씁니다. 안 쓰면 늘 보입니다.
@@ -79,7 +81,8 @@
 - `film/sound` = `[{ id, file, name, at, in, out, gain }]`. `at`초부터 파일의 `in`~`out`초를 들려줍니다. `gain`은 0~1. 파일 이름은 만들어 내지 않습니다. 자르려면 같은 file로 항목을 둘로 나눕니다.
 - `film/lines` = `[{ id, t, end, who, of, text, voice, act, lang, off }]`는 대본과 연기입니다. 타임라인의 소리 위에 보이고, 말하는 인물의 동작과 컷은 이 시각에 맞춥니다.
   `text`는 실제로 말할 대사 그대로(번역하지 않음), `of`는 그 인물의 자산 id, `who`는 자산이 없을 때의 이름, `voice`는 말투(목소리, 빠르기, 감정), `act`는 연기(감정 변화, 표정, 시선, 몸짓), `lang`은 언어(ko, en …, 글자로 알 수 없을 때만), `off`는 화면 밖 목소리입니다. 말없는 연기는 text 없이 act만 씁니다. "외침"처럼 대사가 아닌 설명은 text가 아니라 act에 씁니다. voice와 act는 영문으로 씁니다. 대사는 한 번에 한 사람만, 8초에 한두 문장이 알맞습니다.
-- `film/figures`: 없으면 인물을 얼굴, 손가락, 머리카락, 옷 없이 한 가지 색의 단순한 몸으로 그립니다. `"detailed"`면 자산의 유니폼, 머리 모양, 줄무늬까지 그립니다. 블로킹에는 크기, 자세, 동선, 카메라만 담고 겉모습과 손동작의 묘사는 프롬프트와 참고 이미지에 적습니다. 감독이 말하지 않으면 바꾸지 않습니다.
+- `film/figures`: 없으면 인물을 얼굴, 손가락, 머리카락, 옷 없이 한 가지 색의 단순한 몸으로 그립니다. `"detailed"`면 자산의 유니폼, 머리 모양, 줄무늬까지 그립니다. `"core"`면 하늘을 나는 인물을 팔다리 없이 몸통과 머리만 그립니다(가슴의 밝은 점이 앞). 멀고 빠른 추격처럼 자리와 방향만 필요할 때 씁니다. 블로킹에는 크기, 자세, 동선, 카메라만 담고 겉모습과 손동작의 묘사는 프롬프트와 참고 이미지에 적습니다. 감독이 말하지 않으면 바꾸지 않습니다.
+- 컷의 `figures`(`scene/<씬>/shots/<컷>/figures`)는 그 컷에서만 모습을 바꿉니다. 값은 `film/figures`와 같고, 없으면 작품의 값입니다. 멀리서 빠르게 나는 컷은 `"core"`, 가까운 격투는 `"simple"`이 알맞습니다. 눈에 띄지 않게 이어 붙인 롱테이크는 앞뒤 컷을 같은 값으로 둡니다.
 - `film/ref`는 나란히 놓고 비교하는 원본 영상입니다. 완성본 `at`초가 원본의 0초입니다.
 
 자산: `{ kind:"prop"|"vehicle"|"person", name, color, mass, movable 또는 fixed, look(영문 외형), parts[], wheels[], seats{} }`. parts: `{ shape: box|sphere|cylinder|cone|wedge|extrude|light, pos(도형 중심), size:[x,y,z], rot, color, glow, opacity, spin }`. 원점은 바닥 가운데, 앞은 +X. extrude는 옆모습 points [[x,y],…]를 size[2]만큼 두껍게 만듭니다. 새 인물은 kind person에 height, build, body:"mannequin".

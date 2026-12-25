@@ -27,6 +27,8 @@ class Documents(Base):
     def test_figures(self):
         self.s.commit([dict(op='set', path='film/figures', value='detailed')], '인물 모습'); self.assertEqual(self.s.load('film')['figures'], 'detailed')
         with self.assertRaises(Refused): self.s.commit([dict(op='set', path='film/figures', value='x')], '인물 모습')
+        P = 'scene/chase/shots/s3/figures'; self.s.commit([dict(op='set', path=P, value='core')], '컷의 인물 모습'); self.assertEqual(next(x for x in self.s.load('scene/chase')['shots'] if x['id'] == 's3')['figures'], 'core')
+        with self.assertRaises(Refused): self.s.commit([dict(op='set', path=P, value='x')], '컷의 인물 모습')
     def test_history(self):
         a = self.s.load('scene/chase'); p = 'scene/chase/shots/s3/camera/keys/0/distance'; old = a['shots'][2]['camera']['keys'][0]['distance']
         for v in (3, 4): self.s.commit([dict(op='set', path=p, value=v)], '카메라 거리')
@@ -217,8 +219,14 @@ class Flyers(Base):
         self.s.commit([dict(op='set', path='asset/wing', value=dict(kind='person', name='나는 사람', body='flyer', plain='#12a5a6')), dict(op='set', path=P + 'actors/wing', value=dict(id='wing', asset='wing', pos=[0, 5, 0]))], 'a')
         bad(op('actors/wing/fly', [dict(t=0, at=[0, 0, 0]), dict(t=1, at=[1, 0, 0])])); bad(op('course', [dict(t=0, pos=[0, 9, 0])]))
         self.s.commit([op('course', [dict(t=0, pos=[0, 9, 0]), dict(t=3, pos=[90, 9, 0])]), op('actors/wing/fly', [dict(t=0, at=[0, 0, 0]), dict(t=1, at=[1, 0, 2], hard=True), dict(t=2, pos=[60, 9, 0], cut=True)]), op('actors/wing/joints', [dict(t=0, **{'as': 'dart'}, roll=1440)]), op('fx', [dict(id='f1', type='flash', t=1, at='wing', size=2)]), op('shots/s3/camera/space', 'course'), op('shots/s3/camera/target', 'course')], 'c')
-        for o in [op('actors/wing/fly', [dict(t=0, at=[0, 0, 0], pos=[0, 0, 0])]), op('actors/wing/joints', [dict(t=0, **{'as': 'run'})]), op('actors/wing/foe', 'ghost'), op('fx', [dict(id='f1', type='boom', t=1, at='wing')]), op('fx', [dict(id='f1', type='bolt', t=1, at='wing')]), op('actors/wing/motions', [dict(t=0, use='run')])]:
+        for o in [op('actors/wing/fly', [dict(t=0, at=[0, 0, 0], pos=[0, 0, 0])]), op('actors/wing/joints', [dict(t=0, **{'as': 'run'})]), op('actors/wing/foe', 'ghost'), op('fx', [dict(id='f1', type='boom', t=1, at='wing')]), op('fx', [dict(id='f1', type='bolt', t=1, at='wing')]), op('actors/wing/motions', [dict(t=0, use='no-such')]), op('actors/wing/tilt', [dict(t=0, roll='x')])]:
             with self.subTest(o): bad(o)
+    def test_close_fight(self):
+        P = 'scene/chase/'; op = lambda k, v: dict(op='set', path=P + k, value=v); who = lambda i: dict(id=i, asset='wing', fly=[dict(t=0, pos=[0, 9, 0]), dict(t=2, pos=[4, 9, 0])], motions=[dict(t=.5, use='run', **{'from': .2}, until=1.2, speed=1.4, blend=.1, out=.1, turn=20)], tilt=[dict(t=0, roll=0), dict(t=1, roll=360)])
+        self.s.commit([dict(op='set', path='asset/wing', value=dict(kind='person', name='나는 사람', body='flyer')), op('actors/w1', who('w1')), op('actors/w2', who('w2'))], 'a')
+        hit = dict(t=1, by='w1', to='w2', on='face', block='l', power=1.2, stop=.08, spark=1, **{'with': 'handR'}); self.s.commit([op('hits', [hit]), dict(op='set', path='film/figures', value='core')], 'b'); self.assertEqual(self.s.load('film')['figures'], 'core')
+        for x in (dict(by='ghost'), dict(to='w1'), dict(on='tail'), dict(block='x'), dict(stop=3), dict(t=None)):
+            with self.subTest(x), self.assertRaises(Refused): self.s.commit([op('hits', [{**hit, **x}])], 'c')
 
 def glb(g, extra=b''):
     import struct; j = json.dumps(g).encode(); j += b' ' * (-len(j) % 4); b = struct.pack('<9f', 0, 0, 0, 2, 0, 0, 0, 4, 0) + extra; body = struct.pack('<II', len(j), 0x4e4f534a) + j + struct.pack('<II', len(b), 0x4e4942) + b; return struct.pack('<4sII', b'glTF', 2, 12 + len(body)) + body

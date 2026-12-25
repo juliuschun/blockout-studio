@@ -87,7 +87,7 @@
 | 인물, 소품, 차 | `library/assets/*.json` (코드 없이 도형 목록) |
 | 세트 | `library/sets/*.json` |
 | 장면과 컷 | `films/작품/scenes/*.json` |
-| 단순한 인물의 모양(기본). `자세하게`는 전체 흐름의 `인물 모습` | `web/engine/simple.js` |
+| 단순한 인물의 모양(기본). `자세하게`는 전체 흐름의 `인물 모습`, 컷 하나만 바꾸려면 장면 탭의 컷 상태 아래 | `web/engine/simple.js` |
 | 인물 자세와 걷기 | `web/engine/people.js` |
 | 카메라 계산, 앵글과 움직임 버튼 | `web/engine/camera.js` |
 | 물리 세기 | `web/engine/physics.js`의 `STRENGTH` |
@@ -103,6 +103,7 @@
 | 참고 이미지 칸, 이름표, `@Image1` 같은 문법 | `web/refs.js`. 칸 이름은 `server/check.py`의 `SLOTS`와 함께 |
 | 운동선수 몸과 공 | `web/engine/athlete.js`, `web/engine/ball.js`. 배우의 `joints`, `ball`. 견본은 `films/sunset-court` |
 | 하늘을 나는 인물, 구름·바위·물, 순간 효과 | `web/engine/flyer.js`(몸과 자세), `web/engine/flight.js`(나는 길 `course`, `fly`), `web/engine/sky.js`(무대와 `fx`). |
+| 가까운 격투(닿는 순간 맞추기, 짧은 멈춤, 충돌 표시) | `web/engine/duel.js`. 씬의 `hits`. |
 | 바깥 3D 모델(GLB) | 파일은 `library/models/`(git에 안 들어감), 크기 재기와 검사는 `server/model.py`, 그리기는 `web/engine/model.js` |
 | 실제 사람 동작 | 자료는 `library/motions/`(CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, NSF EIA-0196217 지원. 연구와 상업용 모두 자유롭게 쓸 수 있음), BVH 변환은 `server/motion.py`, 재생은 `web/engine/motion.js`, 화면은 `web/motions.js` |
 | 카메라 워크 모음 | 값은 `library/moves/`, 바꾸는 계산은 `web/moves.js` |

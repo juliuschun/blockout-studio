@@ -96,7 +96,7 @@ export function buildFx(f, list) {
   const all = [], S = f.three;
   for (const x of list ?? []) {
     const g = new THREE.Group(), life = x.life ?? LIFE[x.type], size = x.size ?? 4, r = random((x.seed ?? 0) + x.id.length * 7 + x.id.charCodeAt(x.id.length - 1)), c = x.color ?? '#ffffff', add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.raycast = () => {}; g.add(m); return m; };
-    const spot = t => V(...(typeof x.at === 'string' ? f.target(x.at, x.follow ? t : x.t) : x.at)); let draw = () => {}, dir = V(...(x.dir ?? [0, 1, 0])).normalize(); g.userData.actor = null; g.userData.fx = true; g.visible = false; S.add(g);
+    const spot = t => { const p = V(...(typeof x.at === 'string' ? f.target(x.at, x.follow ? t : x.t) : x.at)); return x.ride ? p.add(V(...f.target(x.ride, t))).sub(V(...f.target(x.ride, x.t))) : p; }; let draw = () => {}, dir = V(...(x.dir ?? [0, 1, 0])).normalize(); g.userData.actor = null; g.userData.fx = true; g.visible = false; S.add(g);
     const turn = () => g.quaternion.setFromUnitVectors(V(0, 0, 1), dir);
     if (x.type === 'step') { // 허공을 딛는 자리: 육각 결정판
       const rs = [[.0, .34, 6], [.5, .56, 6], [.72, 1, 48]].map(([a, b, n], i) => add(ringGeo(Math.max(a, .001), b, n), glass(i ? c : '#ffffff', { opacity: 1 }))); turn();
