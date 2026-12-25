@@ -60,7 +60,7 @@ export function cast(scene, lib) {
   return { set, actors: out };
 }
 
-export async function compile(scene, lib, { fps = 24, width = 1280, height = 720, baked = null, onBake = null } = {}) {
+export async function compile(scene, lib, { fps = 24, width = 1280, height = 720, baked = null, onBake = null, figures } = {}) {
   const { set, actors } = cast(scene, lib), shots = (scene.shots ?? []).map((s, i, a) => ({ ...s, index: i, start: i ? a[i - 1].end : 0 }));
   const duration = shots.at(-1)?.end ?? scene.duration ?? 5;
   const f = { scene, set, fps, width, height, shots, duration, frames: Math.max(1, Math.round(duration * fps)), events: scene.events ?? [], gravity: scene.gravity,
@@ -116,7 +116,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   for (const a of actors) {
     const color = a.color ?? a.def.color, root = a.group = new THREE.Group(); root.userData.actor = a.id; S.add(root);
     if (a.ball?.length) { a.rig3 = buildBall(a.def, color ?? '#e0762f'); root.add(a.rig3.group); }
-    else if (a.def.kind === 'person') { a.rig = buildPerson(a.def, color ?? '#e11'); root.add(a.rig.group); }
+    else if (a.def.kind === 'person') { a.rig = buildPerson(a.def, color ?? '#e11', figures); root.add(a.rig.group); }
     else { const b = buildModel(a.def) ?? buildParts(a.def.parts ?? [], color); a.spin = b.spin; a.inner = b.group; root.add(b.group); if (a.def.wheels) a.roll = buildWheels(b.group, a.def.wheels); }
     if (a.scale) Array.isArray(a.scale) ? root.scale.set(...a.scale) : root.scale.setScalar(a.scale);
     a.poses = (a.keys ?? []).filter(k => k.pose || k.ride).map(k => ({ t: k.t, blend: k.blend, pose: k.pose ?? (f.byId.get(k.ride)?.def.pose ?? 'drive') }));

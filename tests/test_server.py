@@ -24,6 +24,9 @@ class Base(unittest.TestCase):
     def cam(self, i='s3'): return next(s for s in self.s.load('scene/chase')['shots'] if s['id'] == i)['camera']
 
 class Documents(Base):
+    def test_figures(self):
+        self.s.commit([dict(op='set', path='film/figures', value='detailed')], '인물 모습'); self.assertEqual(self.s.load('film')['figures'], 'detailed')
+        with self.assertRaises(Refused): self.s.commit([dict(op='set', path='film/figures', value='x')], '인물 모습')
     def test_history(self):
         a = self.s.load('scene/chase'); p = 'scene/chase/shots/s3/camera/keys/0/distance'; old = a['shots'][2]['camera']['keys'][0]['distance']
         for v in (3, 4): self.s.commit([dict(op='set', path=p, value=v)], '카메라 거리')

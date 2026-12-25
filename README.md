@@ -140,7 +140,7 @@ To choose a model, set `STUDIO_CLAUDE_MODEL` or `STUDIO_CODEX_MODEL` before star
 
 ## Limits
 
-- Figures are deliberately simple. The output is reference material for a video model, not a finished render.
+- Figures are deliberately plain: one color, no face, fingers or clothes, so a video model takes the staging from them and not the look. **Overview > Figures > Detailed** shows uniforms and hair. The output is reference material for a video model, not a finished render.
 - It does not call video models. You upload the exported files yourself.
 - External 3D models can be used as GLB props and vehicles, not as rigged characters.
 - There are no dissolves or other transition effects yet.
@@ -150,6 +150,6 @@ To choose a model, set `STUDIO_CLAUDE_MODEL` or `STUDIO_CODEX_MODEL` before star
 
 - [Three.js](https://threejs.org) 0.188 (MIT) and [Rapier](https://rapier.rs) 0.21 (Apache-2.0). Their licenses are in `web/vendor/`.
 - Motion data from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), created with funding from NSF EIA-0196217.
-- The striped figures follow the look of Previz Dashboard. None of its 3D engine or interface code is used.
+- The striped figures shown with **Figures: Detailed** follow the look of Previz Dashboard. None of its 3D engine or interface code is used.
 
 No license has been chosen for this repository yet, so the usual copyright rules apply to its own code.

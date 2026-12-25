@@ -71,6 +71,7 @@
 - `film/sound` = `[{ id, file, name, at, in, out, gain }]`. `at`초부터 파일의 `in`~`out`초를 들려줍니다. `gain`은 0~1. 파일 이름은 만들어 내지 않습니다. 자르려면 같은 file로 항목을 둘로 나눕니다.
 - `film/lines` = `[{ id, t, end, who, of, text, voice, act, lang, off }]`는 대본과 연기입니다. 타임라인의 소리 위에 보이고, 말하는 인물의 동작과 컷은 이 시각에 맞춥니다.
   `text`는 실제로 말할 대사 그대로(번역하지 않음), `of`는 그 인물의 자산 id, `who`는 자산이 없을 때의 이름, `voice`는 말투(목소리, 빠르기, 감정), `act`는 연기(감정 변화, 표정, 시선, 몸짓), `lang`은 언어(ko, en …, 글자로 알 수 없을 때만), `off`는 화면 밖 목소리입니다. 말없는 연기는 text 없이 act만 씁니다. "외침"처럼 대사가 아닌 설명은 text가 아니라 act에 씁니다. voice와 act는 영문으로 씁니다. 대사는 한 번에 한 사람만, 8초에 한두 문장이 알맞습니다.
+- `film/figures`: 없으면 인물을 얼굴, 손가락, 머리카락, 옷 없이 한 가지 색의 단순한 몸으로 그립니다. `"detailed"`면 자산의 유니폼, 머리 모양, 줄무늬까지 그립니다. 블로킹에는 크기, 자세, 동선, 카메라만 담고 겉모습과 손동작의 묘사는 프롬프트와 참고 이미지에 적습니다. 감독이 말하지 않으면 바꾸지 않습니다.
 - `film/ref`는 나란히 놓고 비교하는 원본 영상입니다. 완성본 `at`초가 원본의 0초입니다.
 
 자산: `{ kind:"prop"|"vehicle"|"person", name, color, mass, movable 또는 fixed, look(영문 외형), parts[], wheels[], seats{} }`. parts: `{ shape: box|sphere|cylinder|cone|wedge|extrude|light, pos(도형 중심), size:[x,y,z], rot, color, glow, opacity, spin }`. 원점은 바닥 가운데, 앞은 +X. extrude는 옆모습 points [[x,y],…]를 size[2]만큼 두껍게 만듭니다. 새 인물은 kind person에 height, build, body:"mannequin".

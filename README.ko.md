@@ -86,6 +86,7 @@
 | 인물, 소품, 차 | `library/assets/*.json` (코드 없이 도형 목록) |
 | 세트 | `library/sets/*.json` |
 | 장면과 컷 | `films/작품/scenes/*.json` |
+| 단순한 인물의 모양(기본). `자세하게`는 전체 흐름의 `인물 모습` | `web/engine/simple.js` |
 | 인물 자세와 걷기 | `web/engine/people.js` |
 | 카메라 계산, 앵글과 움직임 버튼 | `web/engine/camera.js` |
 | 물리 세기 | `web/engine/physics.js`의 `STRENGTH` |
@@ -126,4 +127,4 @@
 - 편집본의 그림 줄에는 아직 바깥 영상 파일을 넣을 수 없습니다. 컷은 모두 이 도구의 씬에서 옵니다.
 - 물리는 한 번 계산해 `films/작품/.bake`에 저장합니다. 물리에 관계된 값이 바뀔 때만 다시 계산합니다.
 - Higgsfield 자동 호출은 아직 없습니다. 오른쪽 위 `내보내기`의 컷별 자료 묶음을 직접 올립니다.
-- 포함된 라이브러리: Three.js 0.188(MIT), Rapier 0.21(Apache-2.0). 조건은 `web/vendor`에 있습니다. 원본 Previz Dashboard의 3D 엔진과 화면 코드는 쓰지 않았습니다. Claude·Codex 호출 방식은 통합 버전의 `editors.py`를 참고해 새로 썼고, 줄무늬 인물 모양은 원본의 표현을 따랐습니다.
+- 포함된 라이브러리: Three.js 0.188(MIT), Rapier 0.21(Apache-2.0). 조건은 `web/vendor`에 있습니다. 원본 Previz Dashboard의 3D 엔진과 화면 코드는 쓰지 않았습니다. Claude·Codex 호출 방식은 통합 버전의 `editors.py`를 참고해 새로 썼고, `자세하게`의 줄무늬 인물 모양은 원본의 표현을 따랐습니다.

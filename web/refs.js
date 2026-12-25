@@ -40,7 +40,7 @@ export function chosen(list, shot) {
 export function resolve(prompt, list, picked, { video = false } = {}) {
   const say = new Map(), head = []; list.forEach(x => { const n = picked.map((p, i) => p.x === x ? [i + 1, p] : null).filter(Boolean); if (S.film.callBy === 'element' && x.w.element) say.set(x.tag, CALL.element(x.w.element)); else if (n.length) { say.set(x.tag, CALL.image(n[0][0])); head.push(`${n.map(([i, p]) => `${CALL.image(i)} is ${ROLE[p.slot]}`).join(', ')} of ${n.length > 1 ? 'the same ' : 'the '}${{ person: 'person', set: 'location', vehicle: 'vehicle', prop: 'object' }[kindOf(x.d)]} "${x.tag}".`); } });
   const told = new Set(), known = new Map([...Object.values(S.assets), ...Object.values(S.sets)].map(d => [tagOf(d), d])), body = prompt.replace(/@([a-z0-9][a-z0-9_-]*)/g, (m, t) => { if (say.has(t)) return say.get(t); const d = known.get(t); if (!d) return m; if (told.has(t)) return `"${t}"`; told.add(t); return d.look ? `${d.look} ("${t}")` : `"${t}"`; });
-  return [...(video ? [`Use ${CALL.video(1)} only for blocking, camera movement and timing, not for its look.`] : []), ...head, body].join(' ');
+  return [...(video ? [`Use ${CALL.video(1)} only for blocking, camera movement and timing, not for its look. Its plain single-color figures are placeholders: do not copy their smooth bodies, blank heads or stub hands.`] : []), ...head, body].join(' ');
 }
 
 // ── 화면: 이미지 칸

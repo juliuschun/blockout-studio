@@ -272,7 +272,7 @@ class V:
         for x in xs: q = f'{w}/lines/{x.get("id")}'; self.num(q + '/t', x.get('t'), 0, 36000, True); self.num(q + '/end', x.get('end'), x['t'] if isinstance(x.get('t'), (int, float)) else 0, 36000, True); self.text(q + '/who', x.get('who'), 80); [self.text(f'{q}/{k}', x.get(k), n) for k, n in (('text', 600), ('voice', 200), ('act', 400))]; self.one(q + '/lang', x.get('lang'), LANGS); self.one(q + '/off', x.get('off'), (True, False))
         for x in xs:
             if x.get('of') is not None and world['assets'].get(x['of'], {}).get('kind') != 'person': self.bad(f'{w}/lines/{x.get("id")}/of', '보관함에 있는 인물의 id여야 합니다')
-        self.one(w + '/callBy', f.get('callBy'), ('image', 'element'))
+        self.one(w + '/callBy', f.get('callBy'), ('image', 'element')); self.one(w + '/figures', f.get('figures'), ('simple', 'detailed'))
         r = f.get('ref')
         if r is not None:
             if not isinstance(r, dict) or not isinstance(r.get('file'), str) or not MP4.match(r['file']): self.bad(w + '/ref', '가져온 원본 영상이 아닙니다')

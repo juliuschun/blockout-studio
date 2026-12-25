@@ -2,6 +2,7 @@
 import { THREE, clamp, rad, smooth, lerp } from './math.js';
 import { mesh, material } from './props.js';
 import { buildAthlete } from './athlete.js';
+import * as simple from './simple.js';
 
 // 각도는 도. thigh/shoulder +는 앞으로, knee -는 뒤로 접기, elbow +는 앞으로 접기, lean +는 앞으로 숙이기.
 // hip이 없으면 발이 바닥에 닿도록 엉덩이 높이를 다리에서 계산한다. hip은 키에 대한 비율.
@@ -52,13 +53,14 @@ function face(head, r) {
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * .17, 12, 8), material('#ffffff', true)); e.position.set(r * .93, r * .18, s * r * .37); head.add(e); }
 }
 
-export function buildPerson(asset, color) {
-  if (asset.body === 'athlete') return buildAthlete(asset, color);
-  const H = asset.height ?? 1.75, g = new THREE.Group();
+/** figures가 'detailed'가 아니면 얼굴, 줄무늬, 옷 색 없이 한 가지 색의 단순한 몸으로 그린다. */
+export function buildPerson(asset, color, figures) {
+  if (asset.body === 'athlete') return buildAthlete(asset, color, figures);
+  const H = asset.height ?? 1.75, g = new THREE.Group(), easy = figures !== 'detailed', m1 = easy && simple.plain(color);
   if (asset.body === 'pill') {
     const lean = new THREE.Group(), r = .19 * (asset.build ?? 1), hr = .165, bh = H - 2 * hr + .03; g.add(lean);
-    const body = mesh(new THREE.CapsuleGeometry(r, bh - 2 * r, 10, 32), stripes(color, 2, 3)); body.position.y = bh / 2; lean.add(body);
-    const head = mesh(new THREE.SphereGeometry(hr, 32, 20), stripes(color, 2, 1)); head.position.y = H - hr; lean.add(head); face(head, hr);
+    const body = mesh(new THREE.CapsuleGeometry(r, bh - 2 * r, 10, 32), easy ? m1 : stripes(color, 2, 3)); body.position.y = bh / 2; lean.add(body);
+    const head = mesh(new THREE.SphereGeometry(hr, 32, 20), easy ? m1 : stripes(color, 2, 1)); head.position.y = H - hr; lean.add(head); if (!easy) face(head, hr);
     return { group: g, height: H, pose(p, m) {
       const hip = Array.isArray(p.hip) ? lerp(p.hip[0] ?? .52, p.hip[1] ?? .52, p.hip[2]) : p.hip ?? .52, flat = clamp(Math.abs(p.pitch) / 90, 0, 1);
       const crouch = clamp(Math.max(p.thigh[0], p.thigh[1]) / 90, 0, 1);
@@ -70,16 +72,17 @@ export function buildPerson(asset, color) {
   const k = H / 1.75, b = asset.build ?? 1, thighL = .45 * k, shinL = .44 * k, foot = .06 * k, torso = .5 * k, skin = asset.skin ?? '#d9d2c8', dark = asset.legs ?? '#33363c';
   const root = new THREE.Group(), spine = new THREE.Group(); g.add(root); root.add(spine);
   const limb = (r, l, mat) => { const j = new THREE.Group(), m = mesh(new THREE.CapsuleGeometry(r, Math.max(.01, l - r), 6, 14), mat); m.position.y = -l / 2; j.add(m); return j; };
-  const chest = mesh(new THREE.CapsuleGeometry(.155 * k * b, torso - .2 * k, 8, 24), stripes(color, 2, 2)); chest.scale.z = 1.22; chest.position.y = torso / 2 + .02 * k; spine.add(chest);
+  const chest = easy ? simple.trunk(torso, .148 * k * b, m1) : mesh(new THREE.CapsuleGeometry(.155 * k * b, torso - .2 * k, 8, 24), stripes(color, 2, 2)); if (!easy) { chest.scale.z = 1.22; chest.position.y = torso / 2 + .02 * k; } spine.add(chest); if (easy) root.add(simple.hips(.13 * k * b, .2 * k, m1));
   const neck = new THREE.Group(); neck.position.y = torso + .07 * k; spine.add(neck);
-  const hr = .125 * k, head = mesh(new THREE.SphereGeometry(hr, 28, 20), stripes(color, 2, 1)); head.scale.y = 1.12; head.position.y = hr * .95; neck.add(head); face(head, hr);
+  const hr = .125 * k, head = easy ? simple.skull(hr * .94, m1) : mesh(new THREE.SphereGeometry(hr, 28, 20), stripes(color, 2, 1)); if (!easy) { head.scale.y = 1.12; face(head, hr); } head.position.y = hr * .95; neck.add(head); if (easy) { const n = simple.segment(.048 * k, .045 * k, .1 * k, m1); n.position.y = -.07 * k; neck.add(n); }
+  const down = (r0, r1, l, bulge) => { const j = new THREE.Group(), m = simple.segment(r0, r1, l, m1, bulge); m.rotation.x = Math.PI; j.add(m); return j; };
   const side = [-1, 1].map(s => {
-    const thigh = limb(.075 * k * b, thighL, material(dark)); thigh.position.set(0, 0, s * .1 * k * b); root.add(thigh);
-    const shin = limb(.056 * k * b, shinL, material(dark)); shin.position.y = -thighL; thigh.add(shin);
-    const shoe = mesh(new THREE.BoxGeometry(.25 * k, foot * 1.2, .095 * k), material('#1d1e21')); shoe.position.set(.055 * k, -shinL - foot * .4, 0); shin.add(shoe);
-    const arm = limb(.048 * k * b, .29 * k, material(color)); arm.position.set(0, torso - .04 * k, s * .225 * k * b); spine.add(arm);
-    const fore = limb(.04 * k * b, .26 * k, material(skin)); fore.position.y = -.29 * k; arm.add(fore);
-    const hand = mesh(new THREE.SphereGeometry(.05 * k, 12, 8), material(skin)); hand.position.y = -.29 * k; fore.add(hand);
+    const thigh = easy ? down(.084 * k * b, .058 * k * b, thighL, .006 * k) : limb(.075 * k * b, thighL, material(dark)); thigh.position.set(0, 0, s * .1 * k * b); root.add(thigh);
+    const shin = easy ? down(.058 * k * b, .04 * k * b, shinL, .01 * k) : limb(.056 * k * b, shinL, material(dark)); shin.position.y = -thighL; thigh.add(shin);
+    const shoe = easy ? new THREE.Group() : mesh(new THREE.BoxGeometry(.25 * k, foot * 1.2, .095 * k), material('#1d1e21')); if (easy) { shoe.add(simple.foot(.25 * k, foot, .095 * k * b, m1)); shoe.position.y = -shinL; } else shoe.position.set(.055 * k, -shinL - foot * .4, 0); shin.add(shoe);
+    const arm = easy ? down(.056 * k * b, .041 * k * b, .29 * k) : limb(.048 * k * b, .29 * k, material(color)); arm.position.set(0, torso - .04 * k, s * (easy ? .205 : .225) * k * b); spine.add(arm);
+    const fore = easy ? down(.04 * k * b, .03 * k * b, .36 * k, .004 * k) : limb(.04 * k * b, .26 * k, material(skin)); fore.position.y = -.29 * k; arm.add(fore);
+    if (!easy) { const hand = mesh(new THREE.SphereGeometry(.05 * k, 12, 8), material(skin)); hand.position.y = -.29 * k; fore.add(hand); }
     return { s, thigh, shin, shoe, arm, fore };
   });
   const bones = [root, spine, neck, ...side.flatMap(j => [j.thigh, j.shin, j.shoe]), ...side.flatMap(j => [j.arm, j.fore])], leg = thighL + shinL + foot, Q = new THREE.Quaternion(), L = new THREE.Quaternion(), E = new THREE.Euler();
