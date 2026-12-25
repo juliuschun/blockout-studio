@@ -10,7 +10,7 @@ import { solve, apply } from './camera.js';
 import { buildCourse, flyTrack } from './flight.js';
 import { buildFx, buildRush, plainFx, skyDome, SUN, waterMaterial } from './sky.js';
 import { buildWrecks } from './wreck.js';
-import { buildWarp, settle, sparks } from './duel.js';
+import { buildWarp, jolts, settle, sparks } from './duel.js';
 import { buildBall, drawBall, planBall } from './ball.js';
 
 const G = 9.81, UP = new THREE.Vector3(0, 1, 0);
@@ -77,12 +77,15 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   for (const a of actors) { a.track = a.fly?.length ? flyTrack(a, f.course, duration) : keyTrack(a, duration); if (a.def.kind === 'person' && !['athlete', 'flyer'].includes(a.def.body)) withMotions(a, lib.motions, duration); a.rides = a.keys?.some(k => k.ride); }
 
   // 물리: 저장된 계산 결과의 지문이 같으면 그대로 쓰고, 아니면 한 번 계산한다.
-  f.physical = actors.some(a => a.physics) || f.wrecks.length > 0; f.fingerprint = f.physical ? fingerprint(f) : null; f.baked = null;
-  if (f.physical) {
+  // impactPaths면 접점과 멈춤까지 맞춘 실제 자리를 알아야 하므로 자리를 맞춘 뒤에 계산한다.
+  f.physical = actors.some(a => a.physics) || f.wrecks.length > 0; f.fingerprint = null; f.baked = null; f.impactPaths = !!scene.impactPaths && f.wrecks.length > 0;
+  const physics = async () => {
+    if (!f.physical) return; f.fingerprint = fingerprint(f);
     if (baked?.fingerprint === f.fingerprint) f.baked = baked;
     else { const t0 = performance.now(); f.baked = { fingerprint: f.fingerprint, tracks: await bake(f) }; f.bakeMs = performance.now() - t0; onBake?.(f.baked); }
     for (const a of actors) if (f.baked.tracks[a.id]) a.body = bodyTrack(f.baked.tracks[a.id]);
-  }
+  };
+  if (!f.impactPaths) await physics();
 
   /** 배우의 위치와 방향. 물리로 넘어간 물체는 굳힌 표에서 읽는다. */
   f.at = (a, t) => {
@@ -103,7 +106,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
     if (Array.isArray(id)) return typeof id[0] === 'number' ? id : id.map(x => point(x, t)).reduce(add).map(v => v / id.length);
     const a = f.byId.get(id); if (!a) return [0, 1.2, 0];
     const p = [0, 0, 0], r = clamp(Math.min(t, duration - t) / .2, 0, 1), N = [-.2, -.1, 0, .1, .2].map(d => d * r * (a.fly ? .1 : 1)); // 카메라가 걸음 진동을 따라가지 않게 앞뒤 0.2초를 평균낸다. 씬의 처음과 끝에서는 앞뒤 폭을 함께 줄인다
-    for (const d of N) { const q = f.at(a, clamp(t + d, a.fly ? a.track.since(t) : 0, duration)); const c = a.play || a.fly ? [0, 0, 0] : q.physical ? new THREE.Vector3(0, chest(a), 0).applyQuaternion(q.quat).toArray() : [0, chest(a), 0]; for (let i = 0; i < 3; i++) p[i] += (q.pos[i] + c[i] + (i === 1 && a.air ? a.air.lift(clamp(t + d, 0, duration)) : 0)) / N.length; }
+    for (const d of N) { const q = f.at(a, clamp(t + d, a.fly ? a.track.since(t) : 0, a.fly && scene.impactPaths ? Math.max(t, a.track.until(t)) : duration)); const c = a.play || a.fly ? [0, 0, 0] : q.physical ? new THREE.Vector3(0, chest(a), 0).applyQuaternion(q.quat).toArray() : [0, chest(a), 0]; for (let i = 0; i < 3; i++) p[i] += (q.pos[i] + c[i] + (i === 1 && a.air ? a.air.lift(clamp(t + d, 0, duration)) : 0)) / N.length; }
     if (a.def.kind === 'person' && f.at(a, t).riding) p[1] -= chest(a) * .45 * f.at(a, t).riding;
     return p;
   };
@@ -112,6 +115,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   f.shotAt = t => { const i = shots.findIndex(s => t < s.end - 1e-6); return i < 0 ? shots.length - 1 : i; };
 
   // ── 화면
+  const plain = glow === 'off'; f.thinTrail = plain && !!scene.thinTrail; // 효과를 끈 판에서만 켜지는 것들
   const S = f.three = new THREE.Scene(), L = { ...LIGHTS[scene.light?.preset ?? set.light?.preset ?? 'day'], ...set.light, ...scene.light };
   S.background = new THREE.Color(L.sky); S.fog = new THREE.Fog(L.sky, L.fog?.[0] ?? 45, L.fog?.[1] ?? 320);
   S.add(new THREE.HemisphereLight('#ffffff', L.under, L.ambient));
@@ -119,7 +123,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .04; sun.shadow.radius = 2.5;
   const sunDir = new THREE.Vector3(Math.cos(rad(L.sun[0])) * Math.cos(rad(L.sun[1])), Math.sin(rad(L.sun[0])), Math.cos(rad(L.sun[0])) * Math.sin(rad(L.sun[1])));
   if (L.zenith) S.add(skyDome(L, sunDir)); // 노을처럼 위아래가 다른 하늘
-  const wide = set.ground?.size ?? 900; f.water = set.ground?.water ? waterMaterial(L, f.ground.color, sunDir) : null;
+  const wide = set.ground?.size ?? 900; f.water = set.ground?.water ? waterMaterial(L, f.ground.color, sunDir, plain && !!(scene.fineSplash || scene.thinTrail)) : null;
   if (f.ground.y !== null) { const g = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), f.water ?? material(f.ground.color)); g.position.y = f.ground.y; g.receiveShadow = true; g.userData.actor = null; S.add(g); }
 
   // 인물의 모습은 작품이 정하고, 컷에 figures가 있으면 그 컷에서만 바뀐다. 뼈와 동작은 같고 겉만 다르다
@@ -146,7 +150,8 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   f.foeOf = (a, t) => { const T = f.byId.get(a.foe)?.flight; return T ? (T.plain ?? T.pos)(t) : null; }; for (const a of actors) if (a.fly) a.flight = a.track;
   f.stance = (a, t) => { a.group.position.set(...a.track.pos(t)); a.group.quaternion.identity(); return a.rig.stance(a, t, { film: f, look: [0, 0], foe: f.foeOf(a, t) }); };
   if (f.hits.length) { settle(f, f.hits); for (const id of new Set(f.hits.flatMap(h => [h.by, h.to]))) { const a = f.byId.get(id), T = a.flight = a.track; a.track = { ...T, pos: t => T.pos(f.warp(t)), speed: t => T.speed(f.warp(t)), frame: t => T.frame(f.warp(t)), yaw: t => T.yaw(f.warp(t)) }; } }
-  const wrecks = f.wrecks.length ? buildWrecks(f) : null, list = [...(scene.fx ?? []), ...sparks(f.hits), ...(wrecks?.fx() ?? [])]; f.wreckage = wrecks;
+  if (f.impactPaths) await physics();
+  const wrecks = f.wrecks.length ? buildWrecks(f) : null, list = [...(scene.fx ?? []), ...sparks(f.hits), ...jolts(f.hits), ...(wrecks?.fx() ?? [])].map(x => x.type === 'splash' && scene.fineSplash && glow === 'off' ? { ...x, fine: true } : x); f.wreckage = wrecks;
   const effects = buildFx(f, glow === 'off' ? plainFx(list) : list), rush = glow !== 'off' && (scene.course || scene.fx) ? buildRush(f) : null;
   const balls = actors.filter(a => a.play);
   const handsOf = (a, t) => {

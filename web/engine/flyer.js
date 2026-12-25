@@ -186,7 +186,9 @@ export function buildFlyer(asset, tint, figures) {
     (g.parent ?? g).updateMatrixWorld(true);
     return { J, q: clips.length ? root.quaternion.clone() : q };
   };
+  let solid = null; // thinTrail에서 쓰는 이 배우만의 재질
   rig.play = (a, t, { film, look, foe }) => {
+    if (film.thinTrail) root.scale.setScalar(1);
     const { J, q } = rig.stance(a, film.warp(t), { film, look, foe }), s0 = a.track.since(t), v0 = a.track.speed(s0), at = s => s >= s0 ? V(...a.track.pos(s)) : V(...a.track.pos(s0)).addScaledVector(a.track.frame(s0).dir, (s - s0) * v0), P = at(t), v = a.track.speed(t);
     // 바람: 느리면 아래로, 빠르면 온 길로 눕는다
     const wind = s => { const x = at(s - .02).sub(at(s + .02)).divideScalar(.04), n = x.length(); return x.divideScalar(Math.max(n, 1e-3)).multiplyScalar(smooth(n / 14)).add(V(0, -1 + smooth(n / 14), 0)).normalize(); };
@@ -203,17 +205,21 @@ export function buildFlyer(asset, tint, figures) {
       c.m.geometry.attributes.position.needsUpdate = true; c.m.geometry.computeVertexNormals();
     }
     // 꼬리빛: 지나온 길을 따라 카메라를 보는 띠. 멀어도 보이게 최소 굵기를 둔다
-    const T0 = Array.isArray(a.trail) ? a.trail.findLast(([x]) => x <= t + 1e-6)?.[1] : a.trail, life = T0 ?? asset.trailLife ?? .5, E = film.cam.position, pix = 36 / film.camLens / film.width;
+    const T0 = Array.isArray(a.trail) ? a.trail.findLast(([x]) => x <= t + 1e-6)?.[1] : a.trail, thin = film.thinTrail, life = (T0 ?? asset.trailLife ?? .5) * (thin ? .4 : 1), E = film.cam.position, pix = 36 / film.camLens / film.width;
     for (const r of trails) {
       const n = 56, cA = r.m.geometry.attributes.color; r.m.visible = J.boost > .02;
       for (let i = 0; i < n; i++) {
-        const u = i / (n - 1), s = t - u * life, w0 = at(s), p = w0.clone().sub(P), d = at(s + .012).sub(at(s - .012)), eye = E.clone().sub(w0), dist = eye.length(), o = V().crossVectors(d, eye).normalize(), near = smooth((dist - 1.2) / 5), start = smooth(u * life * Math.max(v, 1) / 3.2), W = Math.max(.34 * k * J.boost, dist * pix * (r.w > .5 ? 10 : 7)) * r.w * (1 - u) ** .8; if (!isFinite(o.x) || d.lengthSq() < 1e-10) o.set(0, 0, 0);
-        const q3 = r.m.geometry.attributes.position; [-1, 0, 1].forEach((e, x) => q3.setXYZ(i * 3 + x, p.x + o.x * W * e, p.y + o.y * W * e, p.z + o.z * W * e)); const al = r.op * (1 - u) ** 1.2 * near * lerp(.0, 1, Math.max(start, smooth((dist - 60) / 120))) * clamp(J.boost, 0, 1), h = r.w < .5 ? lerp(.8, .1, u) : 0;
+        const u = i / (n - 1), s = t - u * life, w0 = at(s), p = w0.clone().sub(P), d = at(s + .012).sub(at(s - .012)), eye = E.clone().sub(w0), dist = eye.length(), o = V().crossVectors(d, eye).normalize(), near = smooth((dist - 1.2) / 5), start = smooth(u * life * Math.max(v, 1) / 3.2), W = Math.max(.34 * k * J.boost, dist * pix * (r.w > .5 ? 10 : 7)) * r.w * (1 - u) ** .8 * (thin ? .4 : 1); if (!isFinite(o.x) || d.lengthSq() < 1e-10) o.set(0, 0, 0);
+        const q3 = r.m.geometry.attributes.position; [-1, 0, 1].forEach((e, x) => q3.setXYZ(i * 3 + x, p.x + o.x * W * e, p.y + o.y * W * e, p.z + o.z * W * e)); const al = r.op * (1 - u) ** 1.2 * near * lerp(.0, 1, Math.max(start, smooth((dist - 60) / 120))) * clamp(J.boost, 0, 1) * (thin ? .4 : 1), h = thin ? 0 : r.w < .5 ? lerp(.8, .1, u) : 0;
         for (const e of [0, 1, 2]) cA.setXYZW(i * 3 + e, lerp(col.r, 1, h), lerp(col.g, 1, h), lerp(col.b, 1, h), e === 1 ? al : 0); // 가장자리로 갈수록 옅다
       }
       r.m.geometry.attributes.position.needsUpdate = cA.needsUpdate = true;
     }
-    { const d = C.length(); star.visible = d > 45 && J.boost > .02; star.quaternion.copy(film.cam.quaternion); star.position.copy(C).setLength(3); star.scale.setScalar(Math.max(2.4, d * pix * 48)); star.material.uniforms.o.value = smooth((d - 45) / 90) * clamp(J.boost, 0, 1); } // 멀면 몸 대신 빛점으로 보인다
+    if (thin) { // 빛 공 대신 몸이 보인다: 화면 폭 1280에서 34픽셀보다 작아지지 않게 키우고, 멀수록 안개와 그늘에 묻히지 않는 단색이 된다
+      if (!solid) { const own = new Map(); root.traverse(o => { if (o.isMesh && o.material.emissive) { if (!own.has(o.material)) own.set(o.material, Object.assign(o.material.clone(), { fog: false })); o.material = own.get(o.material); } }); solid = [...own.values()].map(m => [m, m.emissive.clone()]); }
+      const d = C.length(), big = clamp(d * pix * (34 * film.width / 1280) / H, 1, 9), far = .85 * smooth((d - 30) / 90); root.scale.setScalar(big); root.updateMatrixWorld(true); for (const [m, e] of solid) m.emissive.copy(e).lerp(m.color, far);
+    }
+    { const d = C.length(); star.visible = !thin && d > 45 && J.boost > .02; star.quaternion.copy(film.cam.quaternion); star.position.copy(C).setLength(3); star.scale.setScalar(Math.max(2.4, d * pix * 48)); star.material.uniforms.o.value = smooth((d - 45) / 90) * clamp(J.boost, 0, 1); } // 멀면 몸 대신 빛점으로 보인다
     // 물살: 물 위를 스치면 양쪽으로 갈라진다
     const water = film.set.ground?.water ? film.ground.y : null;
     for (const { m, s } of wake) {

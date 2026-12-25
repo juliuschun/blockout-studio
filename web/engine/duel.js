@@ -1,7 +1,7 @@
 // 두 사람의 합. 씬의 hits에 "언제, 누가, 어느 부위로, 누구의 어디를"만 적으면 그 순간 정확히 닿게 두 사람의 자리를 맞춘다.
-// hits: [{ t, by, with, to, on, block, power, stop, spark }]
+// hits: [{ t, by, with, to, on, block, power, stop, spark, quake }]
 // with: 치는 부위(handL·R, footL·R, shinL·R, kneeL·R). on: 맞는 부위. block: 막는 손(l, r, both)이면 몸 앞에서 팔뚝으로 받는다.
-// power: 맞은 쪽이 꺾이는 정도. stop: 닿은 채 멈추는 초. spark: 충돌 표시의 크기.
+// power: 맞은 쪽이 꺾이는 정도. stop: 닿은 채 멈추는 초. spark: 충돌 표시의 크기. quake: 닿는 순간 카메라가 튀는 세기(네 프레임 안에 사라진다).
 import { THREE, curve, curve3, smooth } from './math.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** 부위의 겉면까지 거리(키 1.85 기준). */
@@ -46,4 +46,6 @@ export const jolt = (e, back = .17) => e <= 0 ? 0 : smooth(e / .06) * Math.exp(-
 /** 막는 팔이 올라와 있는 정도. 닿기 조금 전에 다 올라온다. */
 export const raise = e => smooth((e + .16) / .12) * (1 - smooth((e - .1) / .16));
 /** 충돌 표시. 몸을 가리지 않게 작고 짧다. */
-export const sparks = hits => hits.filter(h => h.spark && h.point).flatMap((h, i) => { const at = h.point.toArray(), dir = h.dir.toArray(), ride = h.ride; return [{ ride, id: `hit-${i}-a`, type: 'flash', t: h.t, at, size: .25 * h.spark, color: '#ffd9a8', life: .09 }, { ride, id: `hit-${i}-b`, type: 'shock', t: h.t, at, dir, size: .95 * h.spark, color: '#fff0da', life: .2 + .05 * h.spark, shake: h.spark > 1 ? .45 * h.spark : 0 }]; });
+export const sparks = hits => hits.filter(h => h.spark && h.point).flatMap((h, i) => { const at = h.point.toArray(), dir = h.dir.toArray(), ride = h.ride; return [{ ride, id: `hit-${i}-a`, type: 'flash', t: h.t, at, size: .25 * h.spark, color: '#ffd9a8', life: .09 }, { ride, id: `hit-${i}-b`, type: 'shock', t: h.t, at, dir, size: .95 * h.spark, color: '#fff0da', life: .2 + .05 * h.spark, shake: h.quake === undefined && h.spark > 1 ? .45 * h.spark : 0 }]; });
+/** 닿는 순간의 짧은 흔들림. 장면 시각으로 재므로 두 사람이 멈춘(stop) 동안에도 흔들리고, 효과를 꺼도 남는다. */
+export const jolts = hits => hits.filter(h => h.quake && h.point).map((h, i) => ({ id: `jolt-${i}`, type: 'quake', t: h.t, at: h.point.toArray(), shake: h.quake, snap: true, life: .2 }));

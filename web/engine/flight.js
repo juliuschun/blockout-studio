@@ -65,6 +65,6 @@ export function flyTrack(actor, course, duration) {
   let y = 0; const yaw = table(n, 1, (t, i) => { const d = F.dir[i]; if (Math.hypot(d.x, d.z) > .05) { const w = deg(Math.atan2(d.z, d.x)); y += ((w - y + 540) % 360 + 360) % 360 - 180; } return [y]; });
   let sum = 0; const dist = table(n, 1, (t, i) => { if (i) sum += speed[i] / RATE; return [sum]; });
   const one = a => t => read(a, 1, n, t)[0];
-  return { keys: actor.fly.map(k => ({ ...k, pos: k.pos ?? read(pos, 3, n, k.t) })), pos: t => read(pos, 3, n, t), yaw: one(yaw), since: t => cuts[which(t)], speed: one(speed), dist: one(dist), phase: () => 0,
+  return { keys: actor.fly.map(k => ({ ...k, pos: k.pos ?? read(pos, 3, n, k.t) })), pos: t => read(pos, 3, n, t), yaw: one(yaw), since: t => cuts[which(t)], until: t => (edge[which(t) + 1] - 1) / RATE, speed: one(speed), dist: one(dist), phase: () => 0,
     frame: t => { const x = clamp(t * RATE, 0, n - 1.001), i = Math.floor(x), u = x - i, dir = F.dir[i].clone().lerp(F.dir[i + 1], u).normalize(), up = F.up[i].clone().lerp(F.up[i + 1], u); up.addScaledVector(dir, -up.dot(dir)).normalize(); return { dir, up }; } };
 }

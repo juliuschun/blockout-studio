@@ -6,7 +6,7 @@ POSES = 'stand sit sit-floor drive ride crouch kneel lie prone crawl fall hands-
 STANCES = 'stand run handle guard load shoot follow glide spread tuck hang contest fall roar point proud bent'.split()   # web/engine/athlete.js와 같아야 한다
 AIR = 'dash dart reach hover brace tuck plant spring cock punch kick guard palm blown cast'.split()   # web/engine/flyer.js와 같아야 한다
 LIMBS = 'handL handR footL footR kneeL kneeR shinL shinR foreL foreR head face chest belly'.split()   # web/engine/flyer.js의 spots와 같아야 한다
-FX = 'step shock flash splash debris puff bolt white part'.split()   # web/engine/sky.js와 같아야 한다
+FX = 'step shock flash splash debris puff bolt white part press split'.split()   # web/engine/sky.js와 같아야 한다
 SHAPES = 'box sphere cylinder cone wedge extrude light rock ruin cloud'.split()
 LIGHTS = 'day overcast dusk night indoor'.split()
 COLOR = re.compile(r'^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$')
@@ -196,7 +196,7 @@ class V:
         fly = {a.get('id') for a in actors if a.get('fly') and (world['assets'].get(a.get('asset')) or {}).get('body') == 'flyer'}
         if len(xs) > 200: self.bad(w, '200개까지입니다')
         for i, h in enumerate(xs[:200]):
-            q = f'{w}/{i}'; self.num(q + '/t', h.get('t'), 0, 600, True); self.one(q + '/with', h.get('with', '?'), LIMBS); self.one(q + '/on', h.get('on', '?'), LIMBS); self.one(q + '/block', h.get('block'), ('l', 'r', 'both')); self.num(q + '/power', h.get('power'), 0, 3); self.num(q + '/stop', h.get('stop'), 0, .5); self.num(q + '/spark', h.get('spark'), 0, 10)
+            q = f'{w}/{i}'; self.num(q + '/t', h.get('t'), 0, 600, True); self.one(q + '/with', h.get('with', '?'), LIMBS); self.one(q + '/on', h.get('on', '?'), LIMBS); self.one(q + '/block', h.get('block'), ('l', 'r', 'both')); self.num(q + '/power', h.get('power'), 0, 3); self.num(q + '/stop', h.get('stop'), 0, .5); self.num(q + '/spark', h.get('spark'), 0, 10); self.num(q + '/quake', h.get('quake'), 0, 10)
             for k in ('by', 'to'):
                 if h.get(k) not in fly: self.bad(f'{q}/{k}', 'fly로 나는 인물(flyer)의 배우 id여야 합니다')
             if h.get('by') == h.get('to'): self.bad(q, '때리는 사람과 맞는 사람이 같습니다')
@@ -204,10 +204,12 @@ class V:
         self.ids(w, xs)
         for x in xs:
             q = f'{w}/{x.get("id")}'; self.one(q + '/type', x.get('type', '?'), FX); self.num(q + '/t', x.get('t'), 0, 600, True); self.target(q + '/at', x.get('at'), names); self.vec(q + '/dir', x.get('dir')); self.color(q + '/color', x.get('color'))
-            for n, lo, hi in (('size', .01, 2000), ('life', .02, 30), ('shake', 0, 20), ('opacity', 0, 1), ('speed', 0, 500), ('lift', 0, 3), ('count', 1, 300), ('seed', 0, 1e6)): self.num(f'{q}/{n}', x.get(n), lo, hi)
+            for n, lo, hi in (('size', .01, 2000), ('life', .02, 30), ('shake', 0, 20), ('opacity', 0, 1), ('speed', 0, 500), ('lift', 0, 3), ('depth', 0, 500), ('count', 1, 300), ('seed', 0, 1e6)): self.num(f'{q}/{n}', x.get(n), lo, hi)
             self.one(q + '/follow', x.get('follow'), (True, False)); d = x.get('dir')
             if isinstance(d, list) and d and all(v == 0 for v in d): self.bad(q + '/dir', '방향이 필요합니다')
-            if x.get('type') == 'bolt': self.target(q + '/to', x.get('to'), names)
+            if x.get('type') in ('bolt', 'split'): self.target(q + '/to', x.get('to'), names)
+            a, b = x.get('at'), x.get('to')
+            if x.get('type') == 'split' and (a == b or all(isinstance(p, list) and len(p) == 3 for p in (a, b)) and a[0] == b[0] and a[2] == b[2]): self.bad(q + '/to', 'at과 다른 곳이어야 합니다. 구름은 옆으로 뻗은 길을 따라 갈라집니다')
     def wrecks(self, w, xs, breakable):
         """부서지는 바위와 고리. web/engine/wreck.js가 한 번 계산한다."""
         self.ids(w, xs); used = set(); total = 0
@@ -275,7 +277,7 @@ class V:
                 else: [self.num(f'{q}/{k}', n, -JOINTS[k], JOINTS[k], True) for n in v]
     def scene(self, w, s, world):
         self.poses(w + '/poses', self.items(w + '/poses', s.get('poses')))
-        self.text(w + '/title', s.get('title'), 120); self.text(w + '/memo', s.get('memo'), 600); self.light(w + '/light', s.get('light')); self.num(w + '/gravity', s.get('gravity'), -60, 20)
+        self.text(w + '/title', s.get('title'), 120); self.text(w + '/memo', s.get('memo'), 600); self.light(w + '/light', s.get('light')); self.num(w + '/gravity', s.get('gravity'), -60, 20); [self.one(f'{w}/{k}', s.get(k), (True, False)) for k in ('impactPaths', 'fineSplash', 'thinTrail')]
         st = world['sets'].get(s.get('set'))
         if st is None: self.bad(w + '/set', f'세트 "{s.get("set")}"이(가) 없습니다')
         if s.get('setWear') is not None and s['setWear'] not in {l.get('id') for l in (st or {}).get('looks') or []}: self.bad(w + '/setWear', '이 세트의 looks에 없는 모습입니다')

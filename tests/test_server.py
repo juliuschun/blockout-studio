@@ -266,6 +266,14 @@ class Flyers(Base):
         hit = dict(t=1, by='w1', to='w2', on='face', block='l', power=1.2, stop=.08, spark=1, **{'with': 'handR'}); self.s.commit([op('hits', [hit]), dict(op='set', path='film/figures', value='core')], 'b'); self.assertEqual(self.s.load('film')['figures'], 'core')
         for x in (dict(by='ghost'), dict(to='w1'), dict(on='tail'), dict(block='x'), dict(stop=3), dict(t=None)):
             with self.subTest(x), self.assertRaises(Refused): self.s.commit([op('hits', [{**hit, **x}])], 'c')
+        self.s.commit([op('hits', [{**hit, 'quake': 1.5}])], 'd')
+        for v in (-1, 11, 'x', True):
+            with self.subTest(v), self.assertRaises(Refused): self.s.commit([op('hits', [{**hit, 'quake': v}])], 'e')
+    def test_cloud_moves_and_scene_switches(self):
+        op = lambda k, v: dict(op='set', path='scene/chase/' + k, value=v); press = dict(id='p', type='press', t=1, at=[0, 9, 0], size=85, depth=43, life=.8); split = dict(id='s', type='split', t=1, at=[0, 9, 0], to=[40, 9, 5], size=14, life=.2, lift=.3)
+        self.s.commit([op('fx', [press, split]), op('impactPaths', True), op('fineSplash', True), op('thinTrail', True)], 'a'); s = self.s.load('scene/chase'); self.assertEqual([x['type'] for x in s['fx']], ['press', 'split']); self.assertTrue(s['impactPaths'] and s['fineSplash'] and s['thinTrail'])
+        for o in [op('fx', [{**press, 'depth': -1}]), op('fx', [{**press, 'depth': 501}]), op('fx', [{**press, 'size': 0}]), op('fx', [{**press, 'at': None}]), op('fx', [{k: v for k, v in split.items() if k != 'to'}]), op('fx', [{**split, 'to': [0, 40, 0]}]), op('fx', [{**split, 'to': 'ghost'}]), op('fx', [{**split, 'lift': 4}]), op('impactPaths', 1.5), op('fineSplash', 'on'), op('thinTrail', 'on')]:
+            with self.subTest(o): self.assertRaises(Refused, self.s.commit, [o], 'b')
 
 def glb(g, extra=b''):
     import struct; j = json.dumps(g).encode(); j += b' ' * (-len(j) % 4); b = struct.pack('<9f', 0, 0, 0, 2, 0, 0, 0, 4, 0) + extra; body = struct.pack('<II', len(j), 0x4e4f534a) + j + struct.pack('<II', len(b), 0x4e4942) + b; return struct.pack('<4sII', b'glTF', 2, 12 + len(body)) + body

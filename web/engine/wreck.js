@@ -55,8 +55,10 @@ export function shatter(film, w) {
   return { pieces: out, stump, color };
 }
 
+/** 접점과 멈춤까지 맞춘 두 사람의 실제 자리(cm). 때리는 자세나 멈춤만 바꿔도 조각이 비킬 길이 달라진다. */
+const walked = f => { const out = []; for (const a of f.actors) if (a.fly) for (let t = 0; t < f.duration; t += 1 / 30) out.push(...a.track.pos(t).map(v => Math.round(v * 100))); return out; };
 /** 계산에 영향을 주는 것의 목록. 카메라는 들어가지 않는다. */
-export const wreckKey = f => f.wrecks.length ? [f.wrecks, f.scene.course, f.actors.filter(a => a.fly).map(a => a.fly), f.actors.filter(a => a.def.parts?.some(p => ['rock', 'ruin'].includes(p.shape))).map(a => [a.id, a.pos, a.def.parts])] : [];
+export const wreckKey = f => f.wrecks.length ? [...(f.impactPaths ? ['impact', walked(f)] : []), f.wrecks, f.scene.course, f.actors.filter(a => a.fly).map(a => a.fly), f.actors.filter(a => a.def.parts?.some(p => ['rock', 'ruin'].includes(p.shape))).map(a => [a.id, a.pos, a.def.parts])] : [];
 
 /** 하나씩 따로 계산한다. 결과는 조각마다 초당 30번의 [x, y, z, qx, qy, qz, qw]. */
 export async function bakeWrecks(film) {
@@ -80,11 +82,12 @@ export async function bakeWrecks(film) {
       const s = i * DT, T = w.t + s;
       if (i % SUB === 0) B.forEach((b, j) => { const p = b.translation(), q = b.rotation(); table.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w], (i / SUB * B.length + j) * 7); });
       for (const k of kicks) if (!k.done && T >= k.t - 1e-6) { k.done = true; B.forEach((b, j) => { const p = b.translation(), e = V(p.x - k.at[0], p.y - k.at[1], p.z - k.at[2]), l = e.length(), v = b.linvel(), u = (k.power ?? 20) * Math.exp(-l / (k.radius ?? 14)) * clamp((1 / pieces[j].r) ** .5, .4, 1.5); e.multiplyScalar(u / (l || 1)); b.setLinvel({ x: v.x + e.x, y: v.y + e.y, z: v.z + e.z }, true); const o = b.angvel(); b.setAngvel({ x: o.x + e.z * .12, y: o.y, z: o.z - e.x * .12 }, true); }); }
+      // impactPaths면 지나간 바로 뒤도 비우고, 몸을 가릴 만큼 큰 조각은 더 멀리 비킨다
       // 나는 두 사람과 큰 길 앞은 비켜 준다: 곧 지나갈 자리에 있는 조각을 길 밖으로 민다
-      const way = []; for (const a of flyers) for (const d of [0, .04, .09, .15, .22, .3]) { const t = T + d; if (t < film.duration) way.push([a.track.pos(t), w.clear ?? 1.8, d, a.track.frame(t).dir]); }
+      const way = []; for (const a of flyers) for (const d of film.impactPaths ? [-.16, -.08, 0, .04, .09, .15, .22, .3] : [0, .04, .09, .15, .22, .3]) { const t = T + d; if (t >= 0 && t < film.duration) way.push([a.track.pos(t), w.clear ?? 1.8, Math.max(0, d), a.track.frame(t).dir, film.impactPaths]); }
       if (w.lane && film.course) for (let d = -.1; d < .75; d += .05) { const c = film.course.at(T + d); way.push([c.pos, w.lane, Math.max(0, d), c.dir]); }
       B.forEach((b, j) => {
-        const p = b.translation(), q = pieces[j]; let v = b.linvel(), moved = false; if (q.r < 9) for (const [c, clear, d, along] of way) { const e = V(p.x - c[0], p.y - c[1], p.z - c[2]), need = clear + q.r; if (Math.abs(e.x) > need || Math.abs(e.y) > need || Math.abs(e.z) > need) continue; const l = e.length(); if (l >= need) continue; e.addScaledVector(along, -e.dot(along)); if (e.lengthSq() < 1e-4) e.set(0, 1, 0); e.normalize(); const has = v.x * e.x + v.y * e.y + v.z * e.z, want = Math.min(70, (need - l) / Math.max(d, .05)); if (has < want) { v = { x: v.x + e.x * (want - has), y: v.y + e.y * (want - has), z: v.z + e.z * (want - has) }; moved = true; } }
+        const p = b.translation(), q = pieces[j]; let v = b.linvel(), moved = false; if (q.r < 9) for (const [c, clear, d, along, wide] of way) { const e = V(p.x - c[0], p.y - c[1], p.z - c[2]), need = clear + q.r * (wide && q.r > BIG ? 1.4 : 1); if (Math.abs(e.x) > need || Math.abs(e.y) > need || Math.abs(e.z) > need) continue; const l = e.length(); if (l >= need) continue; e.addScaledVector(along, -e.dot(along)); if (e.lengthSq() < 1e-4) e.set(0, 1, 0); e.normalize(); const has = v.x * e.x + v.y * e.y + v.z * e.z, want = Math.min(70, (need - l) / Math.max(d, .05)); if (has < want) { v = { x: v.x + e.x * (want - has), y: v.y + e.y * (want - has), z: v.z + e.z * (want - has) }; moved = true; } }
         if (water !== null && p.y < water) { const k = 1 - 5 * DT; v = { x: v.x * k, y: v.y * k, z: v.z * k }; moved = true; } if (moved) b.setLinvel(v, true);
       });
       world.step();

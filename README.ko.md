@@ -106,7 +106,7 @@
 | 참고 이미지 칸, 이름표, `@Image1` 같은 문법 | `web/refs.js`. 칸 이름은 `server/check.py`의 `SLOTS`와 함께 |
 | 운동선수 몸과 공 | `web/engine/athlete.js`, `web/engine/ball.js`. 배우의 `joints`, `ball`. 견본은 `films/sunset-court` |
 | 하늘을 나는 인물, 구름·바위·물, 순간 효과 | `web/engine/flyer.js`(몸과 자세), `web/engine/flight.js`(나는 길 `course`, `fly`), `web/engine/sky.js`(무대와 `fx`). |
-| 가까운 격투(닿는 순간 맞추기, 짧은 멈춤, 충돌 표시) | `web/engine/duel.js`. 씬의 `hits`. |
+| 가까운 격투(닿는 순간 맞추기, 짧은 멈춤, 충돌 표시) | `web/engine/duel.js`. 씬의 `hits`(닿는 순간의 흔들림은 `quake`) |
 | 바위 부수기, 빛과 연기 효과 끄고 켜기 | `web/engine/wreck.js` |
 | 바깥 3D 모델(GLB) | 파일은 `library/models/`(git에 안 들어감), 크기 재기와 검사는 `server/model.py`, 그리기는 `web/engine/model.js` |
 | 실제 사람 동작 | 자료는 `library/motions/`(CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, NSF EIA-0196217 지원. 연구와 상업용 모두 자유롭게 쓸 수 있음), BVH 변환은 `server/motion.py`, 재생은 `web/engine/motion.js`, 화면은 `web/motions.js` |
