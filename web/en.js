@@ -1,6 +1,8 @@
 // 영어. 왼쪽은 코드에 적힌 한국어 그대로다. {0}, {1}은 그 자리에 들어갈 값. 코드의 한국어를 고치면 여기의 왼쪽도 함께 고친다(tests/lang.mjs가 빠진 말을 찾는다).
 /** 화면에 적힌 말. */
 export const EN = {
+  '대사가 아닌 곳에 한글이 있습니다. 영문이면 모델이 더 잘 알아듣습니다.': 'Some text outside the dialogue is in Korean. The model follows English better.',
+  'AI로 영문으로 바꾸기': 'Turn it into English with AI',
   'Kling 4.5는 첫·끝 화면과 참고 그림을 함께 받지 못합니다. 첫·끝 화면만 보내고 참고 그림은 빼 둡니다.': 'Kling 4.5 can\'t take first or last frames together with reference pictures. Only the frames will be sent.',
   '첫 구도와 끝 구도를 그림으로 저장했습니다': 'Saved the first and last framing as pictures',
   '대신 블로킹에 적힌 카메라를 시각마다 글로 옮겨 보냅니다. 구도를 더 단단히 잡으려면 아래 두 구도대로 그린 완성 그림을 첫 화면과 끝 화면에 넣어 주세요.': 'Instead, the blockout camera is written out moment by moment. For tighter framing, add finished pictures drawn to the two framings below as the first and last frames.',
