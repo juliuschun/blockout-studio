@@ -43,6 +43,16 @@ class V:
     def english(self, w, x):
         """한글로 적은 글을 옮겨 둔 영문. of는 옮길 때의 글, cast는 그때 외형들의 표시다."""
         if x is not None and not (isinstance(x, dict) and {'of', 'text'} <= set(x) <= {'of', 'text', 'cast'} and all(isinstance(v, str) and len(v) <= 1200 for v in x.values())): self.bad(w, '{of: 원래 글, text: 영문} 모양이어야 합니다')
+    def curve(self, w, x, ranges):
+        """[[초, 값, …], …]. 시각 순서대로."""
+        if x is None: return
+        if not isinstance(x, list) or not 0 < len(x) <= 2000 or not all(isinstance(k, list) and len(k) == 1 + len(ranges) for k in x): self.bad(w, f'[[초{", 값" * len(ranges)}], …] 모양이어야 합니다'); return
+        last = -1
+        for i, k in enumerate(x):
+            self.num(f'{w}/{i}/0', k[0], 0, 600, True); [self.num(f'{w}/{i}/{n + 1}', v, lo, hi, True) for n, (v, (lo, hi)) in enumerate(zip(k[1:], ranges))]
+            if isinstance(k[0], (int, float)):
+                if k[0] <= last: self.bad(f'{w}/{i}', '시각이 앞의 것보다 뒤여야 합니다')
+                last = k[0]
     def items(self, w, x):
         if x is None: return []
         if not isinstance(x, list) or not all(isinstance(i, dict) for i in x): self.bad(w, '객체 목록이어야 합니다'); return []
@@ -94,7 +104,7 @@ class V:
         if a.get('kind') in SLOTS: self.worn(w, a, a['kind'])
         self.one(w + '/kind', a.get('kind', '?'), ('person', 'vehicle', 'prop')); self.text(w + '/name', a.get('name'), 80); self.text(w + '/look', a.get('look'), 1500); self.color(w + '/color', a.get('color'))
         self.num(w + '/mass', a.get('mass'), .01, 1e6)
-        if a.get('kind') == 'person': self.num(w + '/height', a.get('height'), .3, 4); self.num(w + '/build', a.get('build'), .4, 2.5); self.one(w + '/body', a.get('body'), ('mannequin', 'pill', 'athlete', 'flyer')); self.color(w, a.get('skin')); self.color(w, a.get('legs')); self.flyer(w, a)
+        if a.get('kind') == 'person': self.num(w + '/height', a.get('height'), .3, 4); self.num(w + '/build', a.get('build'), .4, 2.5); self.one(w + '/body', a.get('body'), ('mannequin', 'pill', 'athlete', 'flyer')); self.one(w + '/snout', a.get('snout'), (True, False)); self.color(w, a.get('skin')); self.color(w, a.get('legs')); self.flyer(w, a)
         elif not a.get('parts'): self.bad(w, 'parts가 필요합니다')
         self.parts(w + '/parts', a.get('parts')); m = a.get('model')
         if m is not None:
@@ -166,7 +176,7 @@ class V:
             self.vec(q + '/off', x.get('off'), lo=-20, hi=20); self.one(q + '/part', x.get('part'), LIMBS)
             if x.get('part') is not None and not isinstance(x.get('at'), str): self.bad(q + '/part', 'at이 배우 id일 때만 씁니다')
             if x.get('do') in ('look', 'reach'): self.target(q + '/at', x.get('at'), names)
-        self.joints(w + '/joints', a.get('joints'), flies); self.ball(w + '/ball', a.get('ball'), names)
+        self.curve(w + '/mouth', a.get('mouth'), ((0, 1),)); self.curve(w + '/face', a.get('face'), ((-90, 90), (-70, 70))); self.joints(w + '/joints', a.get('joints'), flies); self.ball(w + '/ball', a.get('ball'), names)
     def fly(self, w, a, names):
         """나는 길. at은 씬의 큰 길(course)에서 떨어진 자리, pos는 장면의 좌표."""
         last = -1

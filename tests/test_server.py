@@ -178,6 +178,13 @@ class Poses(Base):
         with self.assertRaises(Refused): self.s.commit([dict(op='set', path=P + '/sit', value=dict(lean=1))], 'd')
         with self.assertRaises(Refused): self.s.commit([dict(op='remove', path=P + '/rail')], 'e')
 
+    def test_mouth_and_face(self):
+        P = 'scene/chase/actors/red'; self.s.commit([dict(op='set', path=P + '/mouth', value=[[0, 0], [.2, .8], [.4, 0]]), dict(op='set', path=P + '/face', value=[[0, -20, 10], [2, 30, 0]])], 'a')
+        for k, v in (('mouth', [[0, 2]]), ('mouth', [[0, 0], [0, 1]]), ('mouth', []), ('mouth', [[0, 0, 0]]), ('mouth', 'x'), ('face', [[0, 0]]), ('face', [[0, 120, 0]]), ('face', [['a', 0, 0]])):
+            with self.subTest((k, v)), self.assertRaises(Refused): self.s.commit([dict(op='set', path=f'{P}/{k}', value=v)], 'b')
+        self.s.commit([dict(op='set', path='asset/red/snout', value=True)], 'c')
+        with self.assertRaises(Refused): self.s.commit([dict(op='set', path='asset/red/snout', value='yes')], 'd')
+
 class Takes(Base):
     """AI 영상. 가짜 힉스필드(tests/fake_higgsfield.py)로 시험하므로 크레딧이 들지 않는다."""
     def setUp(self):

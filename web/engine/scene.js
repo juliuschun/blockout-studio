@@ -1,5 +1,5 @@
 // 장면 문서(JSON) + 보관함 → 재생할 수 있는 film. 같은 시각 t는 언제나 같은 그림이다.
-import { THREE, add, clamp, curve, deg, len, lerp, mix, rad, smooth, sub } from './math.js';
+import { THREE, add, along, clamp, curve, deg, len, lerp, mix, rad, smooth, sub } from './math.js';
 import { buildParts, buildWheels, material } from './props.js';
 import { buildPerson, poseAt } from './people.js';
 import { bodyTrack, keyTrack } from './tracks.js';
@@ -181,10 +181,11 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
           const to = f.target(l.at, t), d = sub(to, add(p.pos, [0, (a.def.height ?? 1.75) * .93, 0])), yaw = ((deg(Math.atan2(d[2], d[0])) - (p.yaw ?? 0) + 540) % 360 + 360) % 360 - 180;
           look = mix(look, [rad(clamp(yaw, -80, 80)), rad(clamp(deg(Math.atan2(d[1], Math.hypot(d[0], d[2]))), -45, 45))], w);
         }
+        if (a.face?.length) look = along(a.face, t).map(rad); // 고개를 시각마다 정하면 look보다 먼저다
         if (a.rig.flyer) { a.group.quaternion.identity(); a.rig.play(a, t, { film: f, look, foe: a.foe ? (f.hits.length ? f.foeOf(a, f.warp(t)) : f.target(a.foe, t)) : null }); continue; }
         if (a.rig.play) { a.rig.play(a, t, { look, hands: handsOf(a, t) }); continue; }
         const gone = p.physical, sp = gone || p.riding ? 0 : a.track.speed(t);
-        a.rig.pose(gone ? poseAt([{ t: -9, pose: 'fall' }], t) : poseAt(a.poses, t, own), { t, speed: sp, phase: a.track.phase(t), lift, air, look, seed: a.seed, clips: gone || p.riding ? null : a.clips?.(t) });
+        a.rig.pose(gone ? poseAt([{ t: -9, pose: 'fall' }], t) : poseAt(a.poses, t, own), { t, speed: sp, phase: a.track.phase(t), lift, air, look, mouth: a.mouth?.length ? along(a.mouth, t)[0] : undefined, seed: a.seed, clips: gone || p.riding ? null : a.clips?.(t) });
       }
       if (a.spin) a.spin(t);
       if (a.roll) {

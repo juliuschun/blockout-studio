@@ -56,6 +56,21 @@ function face(head, r) {
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * .17, 12, 8), material('#ffffff', true)); e.position.set(r * .93, r * .18, s * r * .37); head.add(e); }
 }
 
+/** 동물의 주둥이와 귀, 움직이는 아래턱. 돌려주는 함수에 벌림(0~1)을 준다. */
+function snout(head, r, mat) {
+  const L = r * 1.25, W = r * .95, up = new THREE.Group(), jaw = new THREE.Group(); up.position.set(r * .45, -r * .12, 0); head.add(up); up.add(jaw);
+  const box = (to, l, h, w, m, x, y, z = 0) => { const q = mesh(new THREE.BoxGeometry(l, h, w), m); q.position.set(x, y, z); to.add(q); }, dark = material('#17120f'), teeth = material('#f4efdf');
+  box(up, L, r * .5, W, mat, L / 2, r * .25); box(up, r * .22, r * .24, r * .4, dark, L + r * .15, r * .42); box(up, L * .9, r * .05, W * .8, material('#3a0d0d'), L * .45, -r * .01);
+  box(jaw, L * .92, r * .3, W * .86, mat, L * .46, -r * .15); box(jaw, L * .88, r * .06, W * .74, material('#b03a3a'), L * .44, r * .02);
+  for (const s of [-1, 1]) { box(up, L * .5, r * .1, r * .06, teeth, L * .68, -r * .05, s * W * .42); const e = mesh(new THREE.ConeGeometry(r * .3, r * .75, 10), mat); e.position.set(-r * .15, r * 1.1, s * r * .55); e.rotation.x = s * .25; head.add(e); }
+  return v => { jaw.rotation.z = -rad(3 + 38 * (v ?? 0)); };
+}
+/** 사람의 입. 입 값(mouth)이 있는 배우에게만 보인다. */
+function lips(head, r) {
+  const q = mesh(new THREE.SphereGeometry(1, 16, 10), material('#3a0d0d')); q.position.set(r * .93, -r * .42, 0); q.visible = false; head.add(q);
+  return v => { q.visible = v !== undefined; if (q.visible) q.scale.set(r * .12, r * (.03 + .27 * v), r * (.34 - .08 * v)); };
+}
+
 /** figures가 'detailed'가 아니면 얼굴, 줄무늬, 옷 색 없이 한 가지 색의 단순한 몸으로 그린다. */
 export function buildPerson(asset, color, figures) {
   if (asset.body === 'athlete') return buildAthlete(asset, color, figures);
@@ -79,6 +94,7 @@ export function buildPerson(asset, color, figures) {
   const chest = easy ? simple.trunk(torso, .148 * k * b, m1) : mesh(new THREE.CapsuleGeometry(.155 * k * b, torso - .2 * k, 8, 24), stripes(color, 2, 2)); if (!easy) { chest.scale.z = 1.22; chest.position.y = torso / 2 + .02 * k; } spine.add(chest); if (easy) root.add(simple.hips(.13 * k * b, .2 * k, m1));
   const neck = new THREE.Group(); neck.position.y = torso + .07 * k; spine.add(neck);
   const hr = .125 * k, head = easy ? simple.skull(hr * .94, m1) : mesh(new THREE.SphereGeometry(hr, 28, 20), stripes(color, 2, 1)); if (!easy) { head.scale.y = 1.12; face(head, hr); } head.position.y = hr * .95; neck.add(head); if (easy) { const n = simple.segment(.048 * k, .045 * k, .1 * k, m1); n.position.y = -.07 * k; neck.add(n); }
+  const mouth = asset.snout ? snout(head, hr, easy ? m1 : material(color)) : lips(head, hr);
   const down = (r0, r1, l, bulge) => { const j = new THREE.Group(), m = simple.segment(r0, r1, l, m1, bulge); m.rotation.x = Math.PI; j.add(m); return j; };
   const side = [-1, 1].map(s => {
     const thigh = easy ? down(.084 * k * b, .058 * k * b, thighL, .006 * k) : limb(.075 * k * b, thighL, material(dark)); thigh.position.set(0, 0, s * .1 * k * b); root.add(thigh);
@@ -91,7 +107,8 @@ export function buildPerson(asset, color, figures) {
   });
   const bones = [root, spine, neck, ...side.flatMap(j => [j.thigh, j.shin, j.shoe]), ...side.flatMap(j => [j.arm, j.fore])], leg = thighL + shinL + foot, Q = new THREE.Quaternion(), L = new THREE.Quaternion(), E = new THREE.Euler();
   const reach = (th, kn) => thighL * Math.cos(rad(th)) + shinL * Math.cos(rad(th + kn)) + foot;
-  return { group: g, height: H, arms: side.map(j => j.arm), pose(p, m) {
+  return { group: g, height: H, skull: head, arms: side.map(j => j.arm), pose(p, m) {
+    mouth(m.mouth); // 0 다묾 ~ 1 크게 벌림. 값이 없으면 undefined
     // 속도에 맞춰 걷기에서 달리기로 자연스럽게 넘어간다. 앉거나 누운 자세에는 섞지 않는다.
     const v = m.speed, free = p.hip === null ? 1 : 0, w = smooth(v / .7) * free, run = smooth((v - 2) / 2.2);
     const th = [0, 1], kn = [0, 1], sh = [0, 1], el = [0, 1];

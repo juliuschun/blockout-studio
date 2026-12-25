@@ -36,3 +36,5 @@ export function hash(text) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
+/** [[초, 값, …], …]에서 시각 t의 값들. 키 사이는 곧게 잇고, 처음 앞과 마지막 뒤는 그대로 둔다. */
+export function along(keys, t) { const i = keys.findIndex(k => k[0] > t); if (i <= 0) return (i ? keys.at(-1) : keys[0]).slice(1); const a = keys[i - 1], b = keys[i], u = (t - a[0]) / (b[0] - a[0]); return a.slice(1).map((v, n) => v + (b[n + 1] - v) * u); }
