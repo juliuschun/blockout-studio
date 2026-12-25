@@ -64,8 +64,8 @@ ALL = {e.id: e for e in (Claude(), Codex())}
 
 def installed(): return {k: p for k, e in ALL.items() if (p := e.find())}
 
-def ask(which, prompt, image=None, started=None):
-    """AI에게 한 번 묻고 {kind, reply, ops}를 돌려준다. ops의 value는 이미 풀린 값이다."""
+def ask(which, prompt, image=None, started=None, text=False):
+    """AI에게 한 번 묻고 {kind, reply, ops}를 돌려준다. ops의 value는 이미 풀린 값이다. text면 value는 글이고, JSON이 아니면 온 그대로 쓴다."""
     e = ALL.get(which); cmd = e and e.find()
     if not cmd: raise Failed('이 Mac에서 claude나 codex 명령을 찾지 못했습니다. ./setup 을 실행해 확인하세요.')
     with tempfile.TemporaryDirectory(prefix='blockout-') as t:
@@ -84,7 +84,10 @@ def ask(which, prompt, image=None, started=None):
         op = {'op': o.get('op'), 'path': o.get('path')}
         if op['op'] == 'set':
             try: op['value'] = json.loads(o.get('value', ''))
-            except ValueError: raise ValueError(f"{o.get('path')}의 value가 올바른 JSON이 아닙니다: {str(o.get('value'))[:120]}")
+            except ValueError:
+                if not text: raise ValueError(f"{o.get('path')}의 value가 올바른 JSON이 아닙니다: {str(o.get('value'))[:120]}")
+                op['value'] = None
+            if text and not isinstance(op['value'], str): op['value'] = str(o.get('value') or '')
         ops.append(op)
     return dict(kind=a.get('kind'), reply=str(a.get('reply', ''))[:2000], ops=ops)
 

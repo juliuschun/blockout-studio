@@ -259,7 +259,7 @@ class Takes:
         with tempfile.TemporaryDirectory(prefix='blockout-') as d:
             pic = Path(d)/'sheet.jpg'; src = t and self.dir/f"{t['id']}.mp4"
             if src and src.is_file(): sp.run([tool('ffmpeg'), '-v', 'error', '-nostdin', '-i', str(src), '-vf', f"fps=6/{max(1, t['seconds'])},scale=480:-2,tile=3x2", '-frames:v', '1', '-q:v', '4', str(pic)], capture_output=True, timeout=60)
-            a = editors.ask(which, REVISE.format(body=body, wish=wish, say='영어(English)' if lang == 'en' else '한국어', seen='frame.jpg는 이 프롬프트로 만든 영상에서 고르게 뽑은 여섯 장면입니다(왼쪽 위에서 오른쪽 아래로). 반드시 열어 보고 무엇이 문제인지 확인하세요.' if pic.exists() else ''), pic if pic.exists() else None)
+            a = editors.ask(which, REVISE.format(body=body, wish=wish, say='영어(English)' if lang == 'en' else '한국어', seen='frame.jpg는 이 프롬프트로 만든 영상에서 고르게 뽑은 여섯 장면입니다(왼쪽 위에서 오른쪽 아래로). 반드시 열어 보고 무엇이 문제인지 확인하세요.' if pic.exists() else ''), pic if pic.exists() else None, text=True)
         new = next((o.get('value') for o in a['ops'] if o.get('op') == 'set' and o.get('path') == 'prompt'), None)
         if not isinstance(new, str) or not new.strip(): raise Refused(a['reply'] or 'AI가 고친 글을 주지 않았습니다. 다시 해 주세요')
         return dict(body=new.strip()[:LIMIT], reply=a['reply'], by=editors.ALL[which].label)
@@ -268,7 +268,7 @@ REVISE = """당신은 영상 생성 모델 Kling에 줄 영문 프롬프트를 �
 - 고쳐 달라는 것과 관계없는 문장은 그대로 둡니다. 전체를 새로 쓰지 않습니다.
 - 하지 말라는 말을 늘어놓기보다 화면에 보여야 할 것을 구체적으로 적습니다.
 - @로 시작하는 이름표와 "Shot 1 (0.0-1.2 s)" 같은 시각은 바꾸지 않습니다. 참고 영상과 그림, 렌즈와 화각 같은 카메라 값, 전체 마감을 설명하는 문장은 스튜디오가 앞에 따로 붙이니 넣지 않습니다.
-- 답은 kind를 edit으로, ops에 하나만 넣습니다: op "set", path "prompt", value는 고친 영문 프롬프트 전체를 JSON 문자열로. reply에는 무엇을 왜 바꿨는지 {say}로 두 문장 안에 적습니다.
+- 답은 kind를 edit으로, ops에 하나만 넣습니다: op "set", path "prompt", value는 고친 영문 프롬프트 전체를 글 그대로(JSON으로 바꾸거나 따옴표로 감싸지 않습니다). reply에는 무엇을 왜 바꿨는지 {say}로 두 문장 안에 적습니다.
 {seen}
 
 # 지금 프롬프트

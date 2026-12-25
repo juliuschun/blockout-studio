@@ -197,9 +197,19 @@ class Takes(Base):
         q = self.ask(); self.assertEqual({(o['model'], o['size']) for o in q['others']}, {('kling4_0', '1080p'), ('kling_4_5_preview', '480p'), ('kling_4_5_preview', '1080p')}); r = self.ask(video=None, reuse=q['id'], resolution='1080p'); self.assertTrue(self.k.media(r['id'] + '.ref.mp4').is_file())
         new = dict(model='kling_4_5_preview', resolution='480p'); self.assertRaises(Refused, self.ask, reuse=q['id'], video=None, **new); self.assertRaises(Refused, self.ask, video=None, images=[dict(file='takes/a.png', role=r) for r in ('ref', 'end')], **new); self.ask(video=None, seconds=45, **new); c = self.calls('generate', 'cost', 'kling_4_5_preview')[-1]; self.assertNotIn('--mode', c); self.assertNotIn('--video-references', c)
     def test_revise(self):
-        old = editors.ask; seen = []; editors.ask = lambda which, prompt, image=None: seen.append(prompt) or dict(kind='edit', reply='먼지를 늘렸습니다', ops=[dict(op='set', path='prompt', value='More dust.')])
+        old = editors.ask; seen = []; editors.ask = lambda which, prompt, image=None, **k: seen.append(prompt) or dict(kind='edit', reply='먼지를 늘렸습니다', ops=[dict(op='set', path='prompt', value='More dust.')])
         try: r = self.k.revise('claude', 'Dust.', '먼지를 더'); self.assertEqual((r['body'], r['by']), ('More dust.', 'Claude')); self.assertIn('먼지를 더', seen[0]); self.assertRaises(Refused, self.k.revise, 'claude', 'x', ' ')
         finally: editors.ask = old
+        class Plain(editors.Editor):
+            id = label = 'plain'; value = ''
+            def find(self): return '/bin/cat'
+            def args(self, cmd, stage, image): return [cmd]
+            def answer(self, stage, code, out, err): return dict(kind='edit', reply='', ops=[dict(op='set', path='prompt', value=self.value)])
+        editors.ALL['plain'] = e = Plain()   # 실제 claude는 따옴표 없는 글로도 답한다
+        try:
+            for e.value, want in (('He runs, shouting. "Go!"', 'He runs, shouting. "Go!"'), ('"He says \\"Go!\\""', 'He says "Go!"'), ('42', '42')): self.assertEqual(self.k.revise('plain', 'x', 'y')['body'], want)
+            e.value = 'plain words'; self.assertRaises(ValueError, editors.ask, 'plain', 'x')
+        finally: del editors.ALL['plain']
 
 class Flyers(Base):
     def test_course_flight_and_effects(self):
