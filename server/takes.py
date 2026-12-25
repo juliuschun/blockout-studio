@@ -5,13 +5,14 @@
 로그인은 힉스필드 CLI가 맡는다. 스튜디오는 비밀번호나 토큰을 받거나 읽지 않는다.
 
 films/<작품>/ai/takes.json   [{ id, scene, from, to, shots, body, prompt, resolution, seconds, sound, images, video, credits, job, status, error, picked, ... }]
-films/<작품>/ai/<id>.mp4     결과,  <id>.ref.mp4  함께 넣은 블로킹
+films/<작품>/ai/<id>.mp4     결과,  <id>.ref.mp4  함께 넣은 블로킹,  <id>.view.mp4  타임라인에서 앞뒤로 빨리 옮겨 다니는 사본(소리 없음)
+밖에서 만든 영상은 bring으로 들인다. made가 'outside'이고 model과 job이 없다.
 """
 import hashlib, json, math, os, re, shutil, subprocess as sp, tempfile, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
-from . import editors
+from . import editors, media
 from .docs import LOCK, ROOT, Refused, read, write
 from .voice import tool
 
@@ -85,6 +86,7 @@ class Account:
         self.login_ = p = sp.Popen([cmd, 'auth', 'login'], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=True); self.at = 0
         late = threading.Timer(600, editors.stop, [p]); late.daemon = True; late.start()
 
+VIEW = threading.Lock()
 ACCOUNT, MAKING = Account(), set()   # MAKING: 지금 만들기를 보내는 중. 이때는 서버를 다시 켜지 않는다
 
 def upload(path, fresh=False):
@@ -114,8 +116,35 @@ class Takes:
             if t: t.update(kw); write(self.file, all)
             return t
     def media(self, name):
-        if not re.match(r'^[0-9a-f]{10}(\.ref)?\.mp4$', name): raise Refused('파일 이름이 올바르지 않습니다')
+        if not re.match(r'^[0-9a-f]{10}(\.ref|\.view)?\.mp4$', name): raise Refused('파일 이름이 올바르지 않습니다')
+        if name.endswith('.view.mp4'): self.view(name[:10])
         return self.dir/name
+    def view(self, id):
+        """타임라인용 사본. 받은 영상은 핵심 장면이 드물어 아무 순간으로나 빨리 옮겨 갈 수 없다. 처음 볼 때 한 번 만든다."""
+        out, src = self.dir/f'{id}.view.mp4', self.dir/f'{id}.mp4'
+        with VIEW:
+            if out.is_file() or not src.is_file(): return
+            tmp = out.with_suffix('.part.mp4')
+            try: media.run({}, ['-i', str(src), '-map', '0:V:0', '-an', '-sn', '-dn', '-vf', "scale='trunc(min(1920,iw)/2)*2':-2", *'-c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 19 -g 8 -bf 0 -movflags +faststart'.split(), str(tmp)], 0); os.replace(tmp, out)
+            finally: tmp.unlink(missing_ok=True)
+
+    # ── 밖에서 만든 영상
+    def bring(self, src, name, scene, start=0, prompt=''):
+        """이미 만든 영상을 씬의 start초에 놓는다. 원본 파일은 건드리지 않고 사본을 둔다. 크레딧은 들지 않는다."""
+        doc = self.store.all()['scenes'].get(str(scene)); start = number(start)
+        if not doc: raise Refused('영상을 놓을 씬이 없습니다')
+        if start is None or start > doc['shots'][-1]['end'] - .1: raise Refused('시작 시각이 씬의 길이를 벗어납니다')
+        p = media.probe(src)
+        if not p['video'] or p['seconds'] < .1: raise Refused('영상으로 읽을 수 없는 파일입니다')
+        id = uuid.uuid4().hex[:10]; self.dir.mkdir(parents=True, exist_ok=True); out = self.dir/f'{id}.mp4'; tmp = self.dir/f'{id}.part.mp4'
+        try:
+            plain = Path(src).suffix.lower() in ('.mp4', '.m4v', '.mov'); keep = ['-c', 'copy'] if plain else '-c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac'.split()
+            media.run({}, ['-i', str(src), '-map', '0:V:0', '-map', '0:a:0?', '-sn', '-dn', *keep, '-movflags', '+faststart', str(tmp)], p['seconds']); os.replace(tmp, out); self.view(id)
+        except BaseException: out.unlink(missing_ok=True); raise
+        finally: tmp.unlink(missing_ok=True)
+        v = p['video']; take = dict(id=id, scene=str(scene), shots=[], **{'from': round(start, 3), 'to': round(start + p['seconds'], 3)}, made='outside', name=Path(str(name)).stem[:100], body='', prompt=str(prompt or '')[:LIMIT], resolution=f"{min(v['width'], v['height'])}p", seconds=round(p['seconds'], 3), images=[], video=False, credits=0, model=None, status='done', time=time.time())
+        with LOCK: write(self.file, [*self.all(), take])
+        return take
 
     # ── 견적
     def quote(self, d):
@@ -234,16 +263,20 @@ class Takes:
         os.replace(tmp, out)
 
     # ── 만든 뒤
-    def act(self, id, do):
+    def act(self, id, do, start=None):
         t = self.get(id)
         if do == 'pick':   # 같은 자리에서 하나만 고른다
             with LOCK:
                 all = self.all()
                 for x in all:
-                    if x['id'] == id: x['picked'] = not x.get('picked')
+                    if x['id'] == id: x['picked'] = not x.get('picked') and time.time()   # 겹치는 것이 있으면 나중에 고른 것이 타임라인에 보인다
                     elif (x['scene'], x['from'], x['to']) == (t['scene'], t['from'], t['to']): x.pop('picked', None)
                 write(self.file, all)
         elif do in ('hide', 'show'): self.patch(id, hidden=do == 'hide')   # 크레딧을 쓴 결과라 파일은 지우지 않는다
+        elif do == 'place':   # 밖에서 만든 영상이 씬의 몇 초에서 시작하는지
+            start = number(start)
+            if start is None or t.get('made') != 'outside': raise Refused('시작 시각이 올바르지 않습니다')
+            self.patch(id, **{'from': round(start, 3), 'to': round(start + t['seconds'], 3)})
         elif do == 'again':
             if t['status'] not in ('late', 'failed') or not t.get('job'): raise Refused('다시 확인할 작업이 없습니다')
             self.patch(id, status='making', time=time.time(), error=None); self.watch()

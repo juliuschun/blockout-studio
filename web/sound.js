@@ -38,12 +38,11 @@ const players = new Map(), video = () => $('refv'), told = new Set(); let off = 
 /** 틀지 못한 이유를 화면에 한 번 알린다. */
 function silent(what, why) { if (told.has(what)) return; told.add(what); toast(tr`소리를 틀지 못했습니다: ${why}`, true); }
 function player(s) { let e = players.get(s.id); if (!e || e.file !== s.file) { e?.stop(); e = new Sound(`/sound/${s.file}`, x => silent(s.file, `${s.name}, ${x.message}`)); e.file = s.file; players.set(s.id, e); } return e; }
-let sought = 0;
 /** 원본 영상을 want초에 맞춰 튼다. 재생 중에 위치를 자주 옮기면 멈추므로, 조금 어긋난 것은 속도로 따라잡고 많이 어긋났을 때만 가끔 옮긴다. */
-function chase(v, want, rate, t) {
+export function chase(v, want, rate, t) {
   if (v.readyState < 1 || v.seeking) return; const d = want - v.currentTime;
-  if (v.paused) { if (Math.abs(d) > .04) { v.currentTime = want; sought = t; } v.playbackRate = rate; v.play().catch(() => {}); return; }
-  if (Math.abs(d) > .5) { if (t - sought > 1500) { v.currentTime = want + .05; sought = t; } return; }
+  if (v.paused) { if (Math.abs(d) > .04) { v.currentTime = want; v.sought = t; } v.playbackRate = rate; v.play().catch(() => {}); return; }
+  if (Math.abs(d) > .5) { if (t - (v.sought ?? 0) > 1500) { v.currentTime = want + .05; v.sought = t; } return; }
   const r = Math.abs(d) > .06 ? rate * (d > 0 ? 1.1 : .9) : Math.abs(d) < .02 ? rate : v.playbackRate; if (v.playbackRate !== r) v.playbackRate = r;
 }
 export function start() {

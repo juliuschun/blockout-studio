@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
             if m: s = S.film()[0]; return self.file(media.find(s, m[2]), s.dir/m[1])
             m = re.match(r'^/api/media/([0-9a-f]{12})$', path)
             if m: j = media.JOBS.get(m[1]); return self.send(200, j) if j else self.send(404, dict(error='가져오기가 끊겼습니다. 다시 해 주세요'))
-            m = re.match(r'^/ai/([a-z0-9-]+)/([0-9a-f]{10}(?:\.ref)?\.mp4)$', path)
+            m = re.match(r'^/ai/([a-z0-9-]+)/([0-9a-f]{10}(?:\.ref|\.view)?\.mp4)$', path)
             if m: k = S.takes(S.film(m[1])[0]); return self.file(k.media(m[2]), k.dir)
             if path == '/api/takes': k = S.takes(S.film()[0]); return self.send(200, dict(takeRev=k.rev(), takes=k.all()))
             if path.startswith('/exports/'): return self.file(ROOT/path[1:], ROOT/'exports')
@@ -180,6 +180,10 @@ class Handler(BaseHTTPRequestHandler):
                     b = self.rfile.read(min(size, 1 << 20))
                     if not b: raise ConnectionResetError
                     f.write(b); size -= len(b)
+            if q.get('take'):   # 밖에서 만든 AI 영상
+                try: made = S.takes(store).bring(tmp, name, q['take'], q.get('at') or 0)
+                finally: tmp.unlink(missing_ok=True)
+                return self.send(200, dict(take=made))
             id = media.start(store, tmp, name, q.get('at'), q.get('setup') == '1', q.get('picture') != '0', temp=True)
         except BaseException: tmp.unlink(missing_ok=True); raise
         self.send(200, dict(id=id))
@@ -241,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             if do == 'revise':
                 try: return k.revise(S.editor(), str(d.get('body') or '')[:takes.LIMIT], d.get('wish'), d.get('id'), S.lang)
                 except editors.Failed as e: raise Refused(str(e)) from None
-            return dict(takes=k.act(str(d['id']), do))
+            return dict(takes=k.act(str(d['id']), do, d.get('from')))
         if path == '/api/lang':
             if d['lang'] not in ('ko', 'en'): raise Refused('모르는 언어입니다')
             S.lang = d['lang']; S.set(lang=S.lang); return {}
@@ -305,7 +309,7 @@ def renew():
         time.sleep(1); now = look()
         if now != last: last = now; continue   # 아직 쓰는 중일 수 있으니 한 번 더 본다
         if now[1] == first[1]: S.build = now[0]; continue
-        if now[1] == bad or export.JOBS or takes.MAKING or any(not j['done'] for j in list(media.JOBS.values())) or any(n.running or not n.q.empty() for _, n in list(S.films.values())): continue   # 내보내기나 AI 작업이 끝난 뒤에
+        if now[1] == bad or export.JOBS or takes.MAKING or takes.VIEW.locked() or any(not j['done'] for j in list(media.JOBS.values())) or any(n.running or not n.q.empty() for _, n in list(S.films.values())): continue   # 내보내기나 AI 작업이 끝난 뒤에
         t = sp.run([sys.executable, '-c', 'import server.app'], cwd=ROOT, capture_output=True, text=True)
         if t.returncode: bad = now[1]; print(told('고친 서버 코드에 오류가 있어 앞의 것으로 계속합니다:', 'The edited server code has an error, so the previous version keeps running:') + '\n' + t.stderr[-600:], flush=True); continue
         print(told('고친 내용을 반영하려고 다시 켭니다', 'Restarting to load the edited code'), flush=True); os.chdir(ROOT); os.execv(sys.executable, [sys.executable, '-m', 'server.app', *[a for a in sys.argv[1:] if a != '--no-open'], '--no-open'])

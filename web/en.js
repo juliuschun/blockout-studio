@@ -1,6 +1,20 @@
 // 영어. 왼쪽은 코드에 적힌 한국어 그대로다. {0}, {1}은 그 자리에 들어갈 값. 코드의 한국어를 고치면 여기의 왼쪽도 함께 고친다(tests/lang.mjs가 빠진 말을 찾는다).
 /** 화면에 적힌 말. */
 export const EN = {
+  'AI 영상이 있는 곳은 AI 영상으로': 'Use AI video where there is one',
+  'AI 영상이 없는 구간이라 블로킹': 'No AI video here, showing the blockout',
+  'AI 영상을 읽지 못했습니다': 'Couldn\'t read the AI video',
+  '밖에서 만듦': 'Made elsewhere',
+  '밖에서 만든 영상 불러오기': 'Bring in a video made elsewhere',
+  '영상을 불러오는 중입니다…': 'Bringing in the video…',
+  '이 영상이 시작하는 씬의 시각': 'Where this video starts in the scene',
+  '타임라인에 쓰기': 'Use on timeline',
+  '겹치는 영상이 여럿이면 고른 것이 타임라인에 보입니다': 'When videos overlap, the picked one shows on the timeline',
+  '힉스필드 등에서 만들어 둔 영상을 이 씬의 {0}초부터 놓습니다. 타임라인의 컷 띠를 끌면 그 구간의 처음에 놓입니다. 크레딧은 들지 않습니다.': 'Places a video you already made (in Higgsfield, for example) at {0}s in this scene. Drag across the shots on the timeline to place it at the start of that range. No credits are used.',
+  '{0}초에 놓았습니다. 재생 단추 옆에서 블로킹과 바꿔 볼 수 있습니다': 'Placed at {0}s. Switch between it and the blockout next to the play button',
+  '무엇으로 볼지': 'What to show',
+  '타임라인을 블로킹으로 볼지, 만든 AI 영상으로 볼지 (B)': 'Show the blockout or the AI video on the timeline (B)',
+  '블로킹과 AI 영상 바꿔 보기': 'Switch between blockout and AI video',
   '프롬프트에 넣을 글을 영문으로': 'Prompt text to English',
   '{0}개': '{0}',
   '{0}줄': '{0} lines',
@@ -1261,6 +1275,10 @@ export const NAMES = {
 };
 /** 서버가 보내는 오류와 알림. */
 export const MESSAGES = {
+  '영상을 놓을 씬이 없습니다': 'The scene for this video doesn\'t exist',
+  '시작 시각이 씬의 길이를 벗어납니다': 'The start time is outside the scene',
+  '영상으로 읽을 수 없는 파일입니다': 'This file can\'t be read as a video',
+  '시작 시각이 올바르지 않습니다': 'The start time isn\'t valid',
   '{of: 원래 글, text: 영문} 모양이어야 합니다': 'must look like {of: original text, text: English}',
   'of가 이 씬에 넣은 배우일 때만 씁니다. arms는 인물만 됩니다': 'only used when of is an actor placed in this scene. arms works only for people',
   '이 씬에 있는 배우의 id여야 합니다': 'must be the id of an actor in this scene',

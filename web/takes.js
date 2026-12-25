@@ -2,7 +2,8 @@
 // 크레딧은 견적을 본 뒤 "만들기"를 눌렀을 때만 나간다(server/takes.py). 고친 글과 고른 그림은 구간마다 이 브라우저에 적어 두고, 만든 것에는 그때의 값이 함께 남는다.
 import { called, relay, tr } from './lang.js';
 import { A, $, guard, h, open, seek, setMode, setRange, shot, shotName, toast } from './app.js';
-import { S, call } from './store.js';
+import { S, call, pullTakes } from './store.js';
+import { reelChanged, setReel } from './reel.js';
 import { icon } from './icons.js';
 import { btn, fold, group, row, sel, two } from './ui.js';
 import { range, renderPanel, run } from './panels.js';
@@ -178,26 +179,33 @@ export function takesTab() {
 
 // ── 만든 영상
 const spot = t => `${t.scene}/${t.from}/${t.to}`, version = t => (S.takes ?? []).filter(x => spot(x) === spot(t)).findIndex(x => x.id === t.id) + 1;
-const label = t => tr`${version(t)}번째`, file = (t, ref = '') => `/ai/${S.id}/${t.id}${ref}.mp4`;
+const outside = t => t.made === 'outside', label = t => t.name || tr`${version(t)}번째`, about = t => `${tr`${num(t.from)}~${num(t.to)}초`} · ${outside(t) ? `${tr('밖에서 만듦')} · ${t.resolution}` : `${MODELS[t.model]?.name ?? t.model} ${t.resolution} · ${tr`${t.credits}크레딧`}`}`, file = (t, ref = '') => `/ai/${S.id}/${t.id}${ref}.mp4`;
 const act = (t, what) => guard(async () => { S.takes = (await call(`/api/take/${what}`, { id: t.id })).takes; takesChanged(); });
 const STAGE = { sending: tr('보내는 중'), making: tr('만드는 중'), saving: tr('영상을 받는 중') };
 let hidden = false;
 function list() {
-  const all = (S.takes ?? []).filter(t => A.board || t.scene === A.scene), show = all.filter(t => hidden || !t.hidden).reverse(), gone = all.filter(t => t.hidden).length; if (!all.length) return [];
-  return [group(tr`만든 영상 ${show.length}`, ...show.map(card), gone > 0 && btn(hidden ? tr('숨긴 것 접기') : tr`숨긴 것 ${gone}개 보기`, () => { hidden = !hidden; renderPanel(); }, { class: 'ghost' }))];
+  const all = (S.takes ?? []).filter(t => A.board || t.scene === A.scene), show = all.filter(t => hidden || !t.hidden).reverse(), gone = all.filter(t => t.hidden).length; const bringing = !S.demo && !A.board && group(all.length ? null : tr('만든 영상'), row(btn([icon('plus'), tr('밖에서 만든 영상 불러오기')], bring, { disabled: !!working })), h('p', {}, tr`힉스필드 등에서 만들어 둔 영상을 이 씬의 ${num(A.range?.[0] ?? 0)}초부터 놓습니다. 타임라인의 컷 띠를 끌면 그 구간의 처음에 놓입니다. 크레딧은 들지 않습니다.`)); if (!all.length) return [bringing];
+  return [group(tr`만든 영상 ${show.length}`, ...show.map(card), gone > 0 && btn(hidden ? tr('숨긴 것 접기') : tr`숨긴 것 ${gone}개 보기`, () => { hidden = !hidden; renderPanel(); }, { class: 'ghost' })), bringing];
+}
+/** 이미 만든 영상 파일을 이 씬에 놓는다. */
+function bring() {
+  const scene = A.scene, at = A.range?.[0] ?? 0, i = h('input', { type: 'file', accept: 'video/*,.mp4,.mov', onchange: guard(async () => {
+    const f = i.files[0]; if (!f) return; const t = await step(tr('영상을 불러오는 중입니다…'), async () => (await call(`/api/media?${new URLSearchParams({ name: f.name, take: scene, at })}`, f)).take);
+    await pullTakes(); takesChanged(); setReel(true); toast(tr`${num(t.from)}초에 놓았습니다. 재생 단추 옆에서 블로킹과 바꿔 볼 수 있습니다`); }) }); i.click();
 }
 function card(t) {
   const wait = WAITING.includes(t.status), min = Math.max(0, Math.floor((Date.now() / 1000 - t.time) / 60));
-  return h('div', { class: `take ${t.picked ? 'picked' : ''}`, 'data-take': t.id }, h('header', {}, h('b', {}, label(t)), h('small', {}, tr`${num(t.from)}~${num(t.to)}초 · ${`${MODELS[t.model]?.name ?? t.model} ${t.resolution}`} · ${t.credits}크레딧`), h('span', { class: 'grow' }), t.picked && h('small', { style: 'color:var(--good)' }, tr('고른 것'))),
+  return h('div', { class: `take ${t.picked ? 'picked' : ''}`, 'data-take': t.id }, h('header', {}, h('b', {}, label(t)), h('small', {}, about(t)), h('span', { class: 'grow' }), t.picked && h('small', { style: 'color:var(--good)' }, tr('고른 것'))),
     t.status === 'done' ? h('button', { class: 'film', 'aria-label': tr`${label(t)} 크게 보기`, onclick: () => compare(t) }, h('video', { src: `${file(t)}#t=0.5`, preload: 'metadata', muted: true, playsInline: true }))
       : h('div', { class: 'wait' }, wait ? [h('span', {}, STAGE[t.status]), h('small', {}, min ? tr`${min}분째 · 보통 2~5분` : tr('방금 시작했습니다')), t.hint && h('small', {}, relay(t.hint))] : h('span', { class: 'err' }, t.status === 'late' ? tr('두 시간이 지나도 끝나지 않았습니다') : relay(t.error))),
     t.wish && h('small', {}, tr`고칠 점: ${t.wish}`),
-    row(t.status === 'done' && btn(tr('비교하기'), () => compare(t)), !wait && btn(tr('고쳐서 다시'), () => load(t).then(() => { $('panel').scrollTop = 0; })), ['late', 'failed'].includes(t.status) && t.job && btn(tr('다시 확인'), act(t, 'again')), h('span', { class: 'grow' }), !wait && btn(t.hidden ? tr('다시 꺼내기') : tr('숨기기'), act(t, t.hidden ? 'show' : 'hide'), { class: 'ghost' })));
+    outside(t) && two(tr('시작(초)'), h('input', { type: 'number', min: 0, step: .1, value: t.from, 'aria-label': tr('이 영상이 시작하는 씬의 시각'), onchange: guard(async e => { S.takes = (await call('/api/take/place', { id: t.id, from: +e.target.value })).takes; takesChanged(); }) })),
+    row(t.status === 'done' && (t.picked || S.takes.some(x => x !== t && x.status === 'done' && !x.hidden && x.scene === t.scene && x.from < t.to && t.from < x.to)) && btn(t.picked ? tr('고른 것 풀기') : tr('타임라인에 쓰기'), act(t, 'pick'), { title: tr('겹치는 영상이 여럿이면 고른 것이 타임라인에 보입니다') }), t.status === 'done' && btn(tr('비교하기'), () => compare(t)), !wait && !outside(t) && btn(tr('고쳐서 다시'), () => load(t).then(() => { $('panel').scrollTop = 0; })), ['late', 'failed'].includes(t.status) && t.job && btn(tr('다시 확인'), act(t, 'again')), h('span', { class: 'grow' }), !wait && btn(t.hidden ? tr('다시 꺼내기') : tr('숨기기'), act(t, t.hidden ? 'show' : 'hide'), { class: 'ghost' })));
 }
 /** 서버에서 만든 영상의 상태가 바뀌었다. */
 export function takesChanged(old = []) {
   for (const t of S.takes ?? []) if (WAITING.includes(old.find(x => x.id === t.id)?.status) && !WAITING.includes(t.status)) { account = null; if (t.status === 'done') toast(tr('AI 영상이 다 됐습니다'), false, [tr('보기'), () => compare(t)]); else toast(relay(t.error) ?? tr('AI 영상이 끝나지 않았습니다'), true); }
-  if (A.tab === '영상') renderPanel();
+  reelChanged(); if (A.tab === '영상') renderPanel();
 }
 
 
@@ -211,9 +219,9 @@ function compare(t) {
   const words = h('textarea', { placeholder: tr('고칠 점을 말로. 예: 귀를 더 크게, 먼지를 더 많이'), 'aria-label': tr('이 영상에서 고칠 점'), style: 'min-height:56px' }), status = h('p', { role: 'status' });
   const fix = async e => { const b = e.currentTarget; if (!S.editors.length) return connectAI(); if (!words.value.trim()) return toast(tr('무엇을 고칠지 적어 주세요'), true); main.pause(); b.disabled = true; status.textContent = tr('AI가 영상을 보고 프롬프트를 고치는 중입니다…'); try { await revise(words.value, t); d.close(); $('panel').scrollTop = 0; } finally { b.disabled = false; status.textContent = ''; } };
   d.replaceChildren(h('header', {}, h('h2', {}, `${S.scenes[t.scene]?.title ?? t.scene} · ${label(t)}`), h('span', { class: 'grow' }), h('button', { class: 'ghost sq', onclick: () => d.close(), 'aria-label': tr('닫기') }, icon('x'))),
-    h('div', { class: 'body' }, h('div', { class: 'pair', style: `--n:${left ? 2 : 1}` }, left && h('figure', {}, h('figcaption', {}, sel(choices, other, x => { other = x; compare(t); }, tr('비교할 영상'))), left), h('figure', {}, h('figcaption', {}, h('span', {}, tr`${label(t)} · ${`${MODELS[t.model]?.name ?? t.model} ${t.resolution}`} · ${t.credits}크레딧`), !left && sel(choices, other, x => { other = x; compare(t); }, tr('비교할 영상'))), main)),
-      h('div', { class: 'ctl' }, play, bar, clock), words, status,
-      row(btn([icon('spark'), tr('AI가 프롬프트 고치기')], fix, { class: 'main' }), btn(tr('직접 고치기'), async () => { d.close(); await load(t); $('panel').scrollTop = 0; }), h('span', { class: 'grow' }), btn(t.picked ? tr('고른 것 풀기') : [icon('check'), tr('이걸로 고르기')], async () => { await act(t, 'pick')(); compare(S.takes.find(x => x.id === t.id)); }), h('a', { class: 'button', href: file(t), download: `${t.scene}-${version(t)}.mp4` }, tr('내려받기'))),
-      h('p', {}, tr('고치기는 글만 바꿉니다. 새 견적을 보고 만들기를 눌러야 크레딧이 나갑니다.')), fold('used', tr('이 영상에 쓴 글'), h('p', { class: 'final' }, t.prompt))));
+    h('div', { class: 'body' }, h('div', { class: 'pair', style: `--n:${left ? 2 : 1}` }, left && h('figure', {}, h('figcaption', {}, sel(choices, other, x => { other = x; compare(t); }, tr('비교할 영상'))), left), h('figure', {}, h('figcaption', {}, h('span', {}, `${label(t)} · ${about(t)}`), !left && sel(choices, other, x => { other = x; compare(t); }, tr('비교할 영상'))), main)),
+      h('div', { class: 'ctl' }, play, bar, clock), !outside(t) && words, status,
+      row(!outside(t) && btn([icon('spark'), tr('AI가 프롬프트 고치기')], fix, { class: 'main' }), !outside(t) && btn(tr('직접 고치기'), async () => { d.close(); await load(t); $('panel').scrollTop = 0; }), h('span', { class: 'grow' }), btn(t.picked ? tr('고른 것 풀기') : [icon('check'), tr('이걸로 고르기')], async () => { await act(t, 'pick')(); compare(S.takes.find(x => x.id === t.id)); }), h('a', { class: 'button', href: file(t), download: `${t.scene}-${version(t)}.mp4` }, tr('내려받기'))),
+      !outside(t) && h('p', {}, tr('고치기는 글만 바꿉니다. 새 견적을 보고 만들기를 눌러야 크레딧이 나갑니다.')), t.prompt && fold('used', tr('이 영상에 쓴 글'), h('p', { class: 'final' }, t.prompt))));
   if (!d.open) { d.showModal(); d.onclose = () => { main.pause(); d.replaceChildren(); }; } tick(); main.play().catch(() => {});
 }

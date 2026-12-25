@@ -137,6 +137,16 @@ class Tools:
         if do == 'frame':
             t = float(a['t']); return dict(text=f'원본 영상 {t:g}초', picture=dict(data='data:image/jpeg;base64,' + base64.b64encode(media.shot(store, t)).decode(), frames=[dict(t=t, shot='원본')]))
         f = store.load('film'); return dict(text=j(dict(작품=dict(id=store.film, **{k: f.get(k) for k in ('title', 'width', 'height', 'fps')}), sound=f.get('sound') or [], ref=f.get('ref'), lines=f.get('lines') or [], 가져오는_중=[dict(job=k, **{x: v.get(x) for x in ('step', 'part', 'error', 'made')}) for k, v in media.JOBS.items() if not v['done'] or v['error']])))
+    def do_video(self, store, notes, a, by):
+        """만들어 둔 AI 영상. 타임라인에서 블로킹과 바꿔 볼 수 있다."""
+        k = self.films.takes(store); do = a.get('do', 'list'); row = lambda t: dict(id=t['id'], scene=t['scene'], **{'from': t['from'], 'to': t['to']}, name=t.get('name'), model=t.get('model'), size=t.get('resolution'), status=t['status'], picked=bool(t.get('picked')), hidden=bool(t.get('hidden')))
+        if do == 'list': return dict(text=j([row(t) for t in k.all()]))
+        if do == 'add':
+            p = Path(str(a.get('path', ''))).expanduser()
+            if not p.is_absolute() or not p.is_file() or p.suffix.lower() not in media.KINDS: raise Refused('이 Mac에 있는 영상 파일의 전체 경로를 주세요')
+            return dict(text='넣었습니다: ' + j(row(k.bring(p, a.get('name') or p.name, a.get('scene'), a.get('from') or 0, a.get('prompt') or ''))))
+        if do not in ('pick', 'place', 'hide', 'show'): raise Refused('모르는 요청입니다')
+        k.act(str(a.get('id')), do, a.get('from')); return dict(text=j(row(k.get(str(a['id'])))))
     def do_refs(self, store, notes, a, by):
         """인물·소품·배경의 참고 이미지 칸."""
         w = store.all(); do = a.get('do', 'list'); of = str(a.get('of') or ''); wear = a.get('look') or 'base'

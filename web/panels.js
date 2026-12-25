@@ -5,6 +5,7 @@ import { S, call, clone, noteAction } from './store.js';
 import { btn, choice, choices, fold, fresh, group, row, sel, two } from './ui.js';
 import { dropScene, enter, newScene, nudge } from './flow.js';
 import { cutList, cutTab } from './cut.js';
+import { reelAny } from './reel.js';
 import { icon } from './icons.js';
 import { side } from './side.js';
 import { STATE, messages, openAt, talk, visit } from './chat.js';
@@ -94,7 +95,7 @@ function noteTab() {
 }
 
 // ── 내보내기
-const opt = { sound: true, blur: false, dof: false, depth: false, id: false }, want = { what: 'movie', scope: 'cut' };
+const opt = { sound: true, blur: false, dof: false, depth: false, id: false, ai: false }, want = { what: 'movie', scope: 'cut' };
 let stop = false;
 function exportTab() {
   const f = A.film, s = shot(), m = suggest(f, s), text = tr`이 씬의 컷마다 영상 모델용 영문 prompt와 model을 써 줘. 확정한 컷은 건너뛰고, 카메라와 동선은 바꾸지 마. 인물과 배경은 @이름표로 불러. 대사와 연기는 내보낼 때 따로 붙으니 넣지 마.`, again = s => tr`${shotName(s)}(${s.id})의 영문 prompt만 지금 장면에 맞게 고쳐 줘. 있던 문장은 되도록 그대로 두고, 카메라나 동작이 달라진 부분만 바꿔. 다른 값은 건드리지 마. 대사와 연기는 내보낼 때 따로 붙으니 넣지 마.`, movies = want.what === 'movie';
@@ -108,7 +109,7 @@ function exportTab() {
     !S.ffmpeg && h('p', { class: 'err' }, tr('FFmpeg가 없어 영상을 만들 수 없습니다. 터미널에서 brew install ffmpeg 를 실행하세요.')),
     group(tr('무엇을 만들까요?'), big('movie', tr('영상 파일'), tr('블록아웃을 바로 재생할 수 있는 MP4')), big('pack', tr('AI 영상 제작용 자료'), tr('컷마다 클립, 첫·끝 장면, 영문 프롬프트, 참고 이미지'))),
     group(tr('어디까지?'), h('div', { class: 'list' }, ...Object.entries(scopes).map(([v, [t, d]]) => h('button', { class: 'item', 'aria-pressed': v === scope, onclick: () => { want.scope = v; renderPanel(); } }, t, h('small', {}, d))))),
-    group(null, btn(movies ? tr('영상 만들기') : tr('자료 만들기'), scopes[scope][2], { class: 'main wide-btn', id: 'make', disabled: !S.ffmpeg }), h('p', {}, tr`${S.film.width}×${S.film.height} · 초당 ${S.film.fps}장${sounds().length ? '' : tr(' · 소리 없음')}`), sounds().length > 0 && check('sound', tr('소리 넣기')),
+    group(null, btn(movies ? tr('영상 만들기') : tr('자료 만들기'), scopes[scope][2], { class: 'main wide-btn', id: 'make', disabled: !S.ffmpeg }), h('p', {}, tr`${S.film.width}×${S.film.height} · 초당 ${S.film.fps}장${sounds().length ? '' : tr(' · 소리 없음')}`), sounds().length > 0 && check('sound', tr('소리 넣기')), movies && reelAny() && check('ai', tr('AI 영상이 있는 곳은 AI 영상으로')),
       fold('export', tr('화질과 덧붙일 것'), row(check('blur', tr('빠른 움직임 흐리게')), check('dof', tr('초점 밖 흐리게'))), !movies && row(check('depth', tr('깊이 영상')), check('id', tr('물체 구분 영상'))))),
     !movies && !s.take && packGroup(f, s),
     A.last && group(tr('결과'), A.last.url && h('video', { src: `${A.last.url}?${Date.now()}`, controls: true, style: 'width:100%' }), h('p', {}, A.last.path ?? ''), row(A.last.url && h('a', { href: A.last.url, download: '', style: 'color:var(--on)' }, tr('내려받기')), S.mac && btn(tr('Finder에서 보기'), () => call('/api/reveal', { dir: A.last.dir })))),

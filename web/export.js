@@ -3,6 +3,7 @@ import { tr } from './lang.js';
 import { THREE, len, sub } from './engine/math.js';
 import { apply, describe } from './engine/camera.js';
 import { S, call } from './store.js';
+import { reelReader } from './reel.js';
 import { partsFor } from './sound.js';
 import { linesIn, scriptText } from './script.js';
 import { actionText, detailText, detailsIn } from './details.js';
@@ -48,20 +49,21 @@ function gather(gl, film, f, w, h, px, sum, { blur, dof }) {
 }
 
 /** list: [{ film, from, to }]는 프레임 구간, [{ load, times }]는 그때그때 불러온 장면의 시각들(편집본). 이어서 한 파일로 만든다. */
-export async function movie(gl, list, file, { pass = 'beauty', sound = true, blur = false, dof = false, onProgress = () => {}, stop = () => false } = {}) {
+export async function movie(gl, list, file, { pass = 'beauty', sound = true, blur = false, dof = false, ai = false, onProgress = () => {}, stop = () => false } = {}) {
   const { width, height, fps } = S.film, many = pass === 'beauty' && (blur || dof), k = pass === 'beauty' && !many ? 2 : 1, w = width * k, h = height * k;
-  const { id } = await call('/api/export/start', { file, w, h, width, height, fps, seconds: list.reduce((n, x) => n + (x.times?.length ?? x.to - x.from), 0) / fps, sound: sound && pass === 'beauty' ? partsFor(list, fps) : [] }), px = new Uint8Array(w * h * 4), sum = many ? new Uint16Array(w * h * 4) : null, total = list.reduce((n, x) => n + (x.times?.length ?? x.to - x.from), 0); let done = 0;
+  const { id } = await call('/api/export/start', { file, w, h, width, height, fps, seconds: list.reduce((n, x) => n + (x.times?.length ?? x.to - x.from), 0) / fps, sound: sound && pass === 'beauty' ? partsFor(list, fps) : [] }), px = new Uint8Array(w * h * 4), sum = many ? new Uint16Array(w * h * 4) : null, total = list.reduce((n, x) => n + (x.times?.length ?? x.to - x.from), 0); let done = 0; const reel = ai && pass === 'beauty' ? reelReader(w, h) : null;
   try {
     gl.setPixelRatio(1); gl.setSize(w, h, false);
     for (const x of list) { const film = x.film ?? await x.load(); if (x.film || x.scene) film.forced = x.forced ?? null; // 씬은 차례가 왔을 때 불러온다. 앞의 씬은 app.js의 prepare가 치운다
       gl.setPixelRatio(1); gl.setSize(w, h, false);
     for (const t of x.times ?? Array.from({ length: x.to - x.from }, (_, i) => (x.from + i) / film.fps)) {
       if (stop()) throw new Error(tr('멈췄습니다'));
-      if (many) gather(gl, film, t, w, h, px, sum, { blur, dof }); else { draw(gl, film, t, pass); read(gl, w, h, px); }
+      if (reel && !x.angle && await reel.read(x.id ?? x.scene ?? film.scene.id, t, px)) { /* AI 영상 그대로 */ } else if (many) gather(gl, film, t, w, h, px, sum, { blur, dof }); else { draw(gl, film, t, pass); read(gl, w, h, px); }
       await call(`/api/export/${id}/frame`, px); onProgress(++done, total);
     } }
     return await call('/api/export/finish', { id });
   } catch (e) { await call('/api/export/cancel', { id }).catch(() => {}); throw e; }
+  finally { reel?.close(); }
 }
 export function still(gl, film, t, w, h, type = 'image/png') { gl.setPixelRatio(1); gl.setSize(w, h, false); draw(gl, film, t); return gl.domElement.toDataURL(type, .85); }
 

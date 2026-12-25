@@ -12,6 +12,7 @@ Blockout Studio is a local previsualization tool. You stage actors, props, camer
 - **Direct the camera with pictures.** Pick size, angle and movement from small renders of your own scene, or drag the view. Dragging is only a trial until you press Save.
 - **See and undo every edit.** History shows who changed what, with before and after pictures, and restores one shot or the whole film.
 - **Cut a longer piece.** Scenes, sequences, an edit timeline with B-roll, sound, dialogue and acting notes.
+- **Watch the AI video on the same timeline.** Switch between the blockout and the finished video (press B) in a scene or in the full edit, bring in videos you made elsewhere, and export the mix.
 - **Turn it into AI video without leaving.** Pick a stretch, see the price in credits, make it with Kling through your own Higgsfield account, compare it with the blockout side by side, then change the prompt and redo. The camera's lens, field of view, distance and movement go into the prompt for you.
 - **Physics, motion capture and athletes.** Collisions, blasts, 30 motion clips, and figures that can dribble, pass and shoot.
 - **Your scenes are data, not code.** Scenes are JSON files. The AI proposes changes to values, the server checks them, and no AI-written code is run to change a scene.

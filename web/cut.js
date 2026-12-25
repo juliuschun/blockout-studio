@@ -9,6 +9,7 @@ import { clamp, len, sub } from './engine/math.js';
 import { SIZES, distanceFor, toSphere } from './engine/camera.js';
 import { inspect } from './engine/check.js';
 import { renderPanel } from './panels.js';
+import { reelPic, strips } from './reel.js';
 import { draw as drawSounds, soundGroup, soundKeys } from './sound.js';
 
 const safe = f => (...a) => guard(f)(...a); // app.js가 아직 준비되기 전에 불려도 되게 늦춘다
@@ -69,7 +70,7 @@ export function jumpCut(d, exact) { const i = P.clips.indexOf(under(A.T)), c = P
 export async function goScene(id) { const c = P.clips.find(c => c.scene === id); await go(c ? c.start : 0); }
 /** 내보낼 프레임 목록. 장면은 차례가 왔을 때 불러온다. */
 export function cutList() {
-  P = build(); const out = []; for (let i = 0, n = Math.round(P.total * fps()); i < n; i++) { const c = pick(i / fps()); if (out.at(-1)?.c !== c) out.push({ c, T: i / fps(), times: [], load: async () => { const f = await prepare(c.scene); f.forced = forced(f, c); return f; } }); out.at(-1).times.push(inner(c, i / fps())); } return out;
+  P = build(); const out = []; for (let i = 0, n = Math.round(P.total * fps()); i < n; i++) { const c = pick(i / fps()); if (out.at(-1)?.c !== c) out.push({ c, id: c.scene, angle: !!c.src.take, T: i / fps(), times: [], load: async () => { const f = await prepare(c.scene); f.forced = forced(f, c); return f; } }); out.at(-1).times.push(inner(c, i / fps())); } return out;
 }
 
 // ── 고치기. 언제나 편집본 전체를 저장한다.
@@ -125,11 +126,11 @@ export const angle = safe(async name => {
 // ── 타임라인 그리기
 const thumbs = new Map(), stamp = new WeakMap(); let stamps = 0;
 const thumbKey = c => { const s = S.scenes[c.scene]; if (!stamp.has(s)) stamp.set(s, ++stamps); return `${stamp.get(s)}|${c.shot}|${r3(c.from)}|${r3(c.to)}`; };
-const bg = c => thumbs.has(thumbKey(c)) ? `linear-gradient(#0005,#0002),url(${thumbs.get(thumbKey(c))})` : '';
+const bg = c => { const p = (!c.src?.take && reelPic(c.scene, (c.from + c.to) / 2)) || thumbs.get(thumbKey(c)); return p ? `linear-gradient(#0005,#0002),url(${p})` : ''; };
 export function draw() {
   if (!A.cut) return; const l = $('cutline'), W = l.clientWidth; if (!drag) pps = W * zoom / P.total; const w = Math.max(W, P.total * pps), r = $('cutruler'), d = Math.min(devicePixelRatio, 16000 / w), g = r.getContext('2d'); $('cutin').style.width = `${w}px`; r.width = w * d; r.height = 18 * d; g.scale(d, d); g.fillStyle = '#a2a6ac'; g.font = '11px system-ui';
   const every = [.5, 1, 2, 5, 10, 30, 60].find(s => s * pps > 46) ?? 300; for (let t = 0; t <= P.total; t += every) { g.fillRect(t * pps, 12, 1, 6); g.fillText(`${t}`, t * pps + 3, 12); }
-  const one = c => h('div', { class: `clip ${c.over ? 'over' : ''}`, 'data-c': c.id, title: tr`${title(c)}\n${c.src.action ?? ''}\n끌어서 옮기기, 양 끝을 끌어서 길이 바꾸기, 두 번 눌러 씬에서 고치기`, style: `left:${c.start * pps}px;width:${Math.max(3, (c.end - c.start) * pps)}px;background-image:${bg(c)}` }, h('span', {}, c.over ? c.src.take ? c.src.action || tr('다른 앵글') : title(c) : `${c.n}  ${c.src.action || title(c)}`), h('small', {}, tr`${sec(c.end - c.start)}초${c.speed !== 1 ? tr` · ${c.speed}배` : ''}`), h('i', { class: 'l' }), h('i', { class: 'r' }));
+  const one = c => h('div', { class: `clip ${c.over ? 'over' : ''}`, 'data-c': c.id, title: tr`${title(c)}\n${c.src.action ?? ''}\n끌어서 옮기기, 양 끝을 끌어서 길이 바꾸기, 두 번 눌러 씬에서 고치기`, style: `left:${c.start * pps}px;width:${Math.max(3, (c.end - c.start) * pps)}px;background-image:${bg(c)}` }, h('span', {}, c.over ? c.src.take ? c.src.action || tr('다른 앵글') : title(c) : `${c.n}  ${c.src.action || title(c)}`), h('small', {}, tr`${sec(c.end - c.start)}초${c.speed !== 1 ? tr` · ${c.speed}배` : ''}`), c.src.take ? [] : strips(c.scene, c.from, c.to), h('i', { class: 'l' }), h('i', { class: 'r' }));
   $('clips').replaceChildren(...P.clips.map(one)); $('overs').replaceChildren(...P.over.map(one), ...(P.over.length ? [] : [h('p', {}, tr('B롤 자리 · 위의 "다른 앵글로 덮기"나 오른쪽 목록에서 넣고, 본편 컷을 이 줄로 끌어 올려도 됩니다'))])); drawSounds(pps, P.total); mark(); cutPaint(); clearTimeout(draw.w); if (!drag) draw.w = setTimeout(paintThumbs, 400);
 }
 function mark() { for (const e of document.querySelectorAll('#cutin .clip')) { e.classList.toggle('sel', e.dataset.c === A.clip); e.classList.toggle('now', e.dataset.c === A.cut?.id); } }

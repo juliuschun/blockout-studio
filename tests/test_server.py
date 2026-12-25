@@ -199,6 +199,16 @@ class Takes(Base):
         self.assertRaises(Refused, self.k.make, q['id'], 14); t = self.k.make(q['id'], 15); self.assertRaises(Refused, self.k.make, q['id'], 15); self.assertEqual(len(self.calls('generate', 'create')), 1); self.assertEqual(t['images'][0]['at'], 1.5)
         self.until(lambda: self.k.get(t['id'])['status'] == 'done'); self.assertTrue(self.k.media(t['id'] + '.mp4').is_file() and self.k.media(t['id'] + '.ref.mp4').is_file())
         self.k.act(t['id'], 'pick'); self.assertTrue(self.k.get(t['id'])['picked']); self.k.act(t['id'], 'hide'); self.assertTrue(self.k.media(t['id'] + '.mp4').is_file()); self.assertRaises(Refused, self.k.media, '../film.json')
+    def test_outside_video(self):
+        """밖에서 만든 영상을 씬의 시각에 놓는다."""
+        src = self.t/'내 영상.mp4'; sp.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=24:d=1.5', '-f', 'lavfi', '-i', 'sine=d=1.5', '-pix_fmt', 'yuv420p', str(src)], check=True); before = src.read_bytes()
+        t = self.k.bring(src, src.name, 'chase', 1.5); self.assertEqual((t['from'], t['to'], t['name'], t['resolution'], t['credits'], t['status']), (1.5, 3.0, '내 영상', '180p', 0, 'done')); self.assertEqual(src.read_bytes(), before)
+        v = takes.media.probe(self.k.media(t['id'] + '.view.mp4')); self.assertFalse(v['sound']); self.assertEqual(v['video']['width'], 320); self.assertTrue(takes.media.probe(self.k.media(t['id'] + '.mp4'))['sound'])
+        self.k.act(t['id'], 'place', 0.25); self.assertEqual((self.k.get(t['id'])['from'], self.k.get(t['id'])['to']), (.25, 1.75)); self.k.act(t['id'], 'pick'); self.assertGreater(self.k.get(t['id'])['picked'], 1); self.k.act(t['id'], 'pick'); self.assertFalse(self.k.get(t['id'])['picked'])
+        (self.t/'x.mp4').write_bytes(b'nope'); n = len(list(self.k.dir.iterdir()))
+        for a in ((src, 'a', 'none', 0), (src, 'a', 'chase', -1), (src, 'a', 'chase', 999), (src, 'a', 'chase', 'x'), (self.t/'x.mp4', 'a', 'chase', 0)):
+            with self.subTest(a): self.assertRaises(Refused, self.k.bring, *a)
+        self.assertRaises(Refused, self.k.act, t['id'], 'place', -2); self.assertEqual((len(self.k.all()), len(list(self.k.dir.iterdir()))), (1, n))
     def test_price_rose(self):
         q = self.ask(video=None); (self.d/'mode').write_text('up'); self.assertRaises(Refused, self.k.make, q['id'], 15); self.assertEqual((self.calls('generate', 'create'), self.k.all()), ([], []))
     def test_lost_answer_is_not_sent_twice(self):
@@ -390,7 +400,7 @@ class Bridge(unittest.TestCase):
     def text(self, method, path, **h):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5); c.request(method, path, None, {k.replace('_', '-'): v for k, v in h.items()}); s = c.getresponse().read().decode(); c.close(); return s
     def test_tools(self):
-        self.assertEqual([t['name'] for t in self.rpc('tools/list')['tools']], ['look', 'guide', 'library', 'edit', 'films', 'media', 'refs', 'model', 'undo', 'go', 'notes'])
+        self.assertEqual([t['name'] for t in self.rpc('tools/list')['tools']], ['look', 'guide', 'library', 'edit', 'films', 'media', 'video', 'refs', 'model', 'undo', 'go', 'notes'])
         bad, t = self.tool('look'); self.assertFalse(bad); self.assertIn('"red"', t); self.assertTrue(self.tool('guide')[1].startswith('주소'))
         path = 'scene/chase/shots/s3/camera/keys/0/elevation'; self.assertFalse(self.tool('edit', label='위로', ops=[dict(op='set', path=path, value='33')])[0]); f = self.t/'s/films/sample'; self.assertIn('"elevation": 33', (f/'scenes/chase.json').read_text()); self.assertEqual(json.loads((f/'.history/000001.json').read_text())['by'], 'Codex')
         self.assertIn('위로', self.tool('undo')[1]); self.assertNotIn('"elevation": 33', (f/'scenes/chase.json').read_text())
