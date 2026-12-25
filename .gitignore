@@ -1,0 +1,36 @@
+.DS_Store
+__pycache__/
+exports/
+models/
+.studio/
+films/*/.history/
+films/*/.bake/
+films/*/notes/
+films/*/notes.json
+*.tmp
+# 가져온 영상과 소리, 참고 이미지는 이 Mac에만 둔다
+films/*/sound/
+# 직접 만든 견본 소리는 예외
+!films/sunset-court/sound/
+films/*/ref/
+library/refs/
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.avi
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.opus
+*.aif
+*.aiff
+*.vtt
+*.srt
+.claude/settings.local.json
+_moved-*/
+!films/sunset-court/sound/court.wav

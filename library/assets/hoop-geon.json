@@ -1,0 +1,26 @@
+{
+ "id": "hoop-geon",
+ "kind": "person",
+ "body": "athlete",
+ "name": "류건 (글라이더스 71)",
+ "team": "GLIDERS",
+ "uniform": {
+  "trim": "#fff3d6",
+  "shorts": "#12b59a",
+  "number": "#fff3d6",
+  "shoes": "#fff3d6",
+  "socks": "#fff3d6"
+ },
+ "back": "RYU",
+ "number": 71,
+ "color": "#17c7a8",
+ "height": 1.97,
+ "build": 1.04,
+ "skin": "#8a5a3c",
+ "hair": {
+  "style": "locs",
+  "color": "#e9dcc0"
+ },
+ "sleeve": "r",
+ "look": "A long, explosive wing with short bleached locs, mint green jersey number 71 with cream trim, a cream shooting sleeve on the right arm"
+}

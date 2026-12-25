@@ -1,0 +1,16 @@
+{
+ "id": "coffee-table",
+ "kind": "prop",
+ "name": "낮은 탁자",
+ "color": "#8d6f4d",
+ "mass": 14,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.38, 0], "size": [0.6, 0.05, 1.1] },
+  { "shape": "box", "pos": [0.24, 0.18, -0.48], "size": [0.05, 0.36, 0.05] },
+  { "shape": "box", "pos": [-0.24, 0.18, -0.48], "size": [0.05, 0.36, 0.05] },
+  { "shape": "box", "pos": [0.24, 0.18, 0.48], "size": [0.05, 0.36, 0.05] },
+  { "shape": "box", "pos": [-0.24, 0.18, 0.48], "size": [0.05, 0.36, 0.05] }
+ ],
+ "look": "A low coffee table"
+}

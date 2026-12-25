@@ -1,0 +1,53 @@
+{
+ "id": "snap-to-face",
+ "name": "얼굴로 확 파고들기",
+ "note": "잠깐 지켜보다 얼굴로 빠르게 다가간다. 깨달음, 충격",
+ "tags": [
+  "표정",
+  "충격"
+ ],
+ "camera": {
+  "move": "track",
+  "space": "subject",
+  "keys": [
+   {
+    "at": 0,
+    "size": 2.4,
+    "azimuth": 8,
+    "elevation": 2,
+    "lens": 40
+   },
+   {
+    "at": 0.45,
+    "size": 2.3,
+    "azimuth": 8,
+    "elevation": 2,
+    "lens": 40
+   },
+   {
+    "at": 0.62,
+    "size": 0.42,
+    "azimuth": 4,
+    "elevation": 1,
+    "lens": 40,
+    "aim": [
+     0,
+     0.11,
+     0
+    ]
+   },
+   {
+    "at": 1,
+    "size": 0.39,
+    "azimuth": 4,
+    "elevation": 1,
+    "lens": 40,
+    "aim": [
+     0,
+     0.11,
+     0
+    ]
+   }
+  ]
+ }
+}

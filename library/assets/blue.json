@@ -1,0 +1,9 @@
+{
+ "id": "blue",
+ "kind": "person",
+ "name": "블루",
+ "color": "#1f6fe5",
+ "height": 1.74,
+ "body": "mannequin",
+ "look": "A determined woman in a blue coat and dark trousers"
+}

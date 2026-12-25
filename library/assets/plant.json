@@ -1,0 +1,13 @@
+{
+ "id": "plant",
+ "kind": "prop",
+ "name": "화분",
+ "color": "#4b8a55",
+ "mass": 9,
+ "movable": true,
+ "parts": [
+  { "shape": "cylinder", "pos": [0, 0.2, 0], "size": [0.34, 0.4, 0.34], "color": "#b4694a" },
+  { "shape": "sphere", "pos": [0, 0.8, 0], "size": [0.75, 0.9, 0.75] }
+ ],
+ "look": "A potted plant"
+}

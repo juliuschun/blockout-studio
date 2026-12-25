@@ -1,0 +1,13 @@
+{
+ "id": "cone",
+ "kind": "prop",
+ "name": "라바콘",
+ "color": "#ef6a2f",
+ "mass": 3,
+ "movable": true,
+ "parts": [
+  { "shape": "cone", "pos": [0, 0.37, 0], "size": [0.34, 0.68, 0.34] },
+  { "shape": "box", "pos": [0, 0.02, 0], "size": [0.42, 0.04, 0.42] }
+ ],
+ "look": "A traffic cone"
+}

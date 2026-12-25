@@ -1,0 +1,15 @@
+{
+ "name": "몸을 비틀어 넘기",
+ "tags": [
+  "곡예"
+ ],
+ "seconds": 2.4,
+ "travel": [
+  1.444,
+  -0.394
+ ],
+ "turn": -449.6,
+ "loop": false,
+ "top": 1.619,
+ "source": "CMU Motion Capture 85_01"
+}

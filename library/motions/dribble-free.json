@@ -1,0 +1,15 @@
+{
+ "name": "낮고 빠른 드리블",
+ "tags": [
+  "농구"
+ ],
+ "seconds": 10.4,
+ "travel": [
+  -0.259,
+  -1.212
+ ],
+ "turn": -388.1,
+ "loop": false,
+ "top": 1.006,
+ "source": "CMU Motion Capture 06_13"
+}

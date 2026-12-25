@@ -1,0 +1,13 @@
+{
+ "id": "trashcan",
+ "kind": "prop",
+ "name": "쓰레기통",
+ "color": "#5b6a5f",
+ "mass": 12,
+ "movable": true,
+ "parts": [
+  { "shape": "cylinder", "pos": [0, 0.42, 0], "size": [0.52, 0.84, 0.52] },
+  { "shape": "cylinder", "pos": [0, 0.87, 0], "size": [0.56, 0.07, 0.56], "color": "#48544b" }
+ ],
+ "look": "A metal trash can"
+}

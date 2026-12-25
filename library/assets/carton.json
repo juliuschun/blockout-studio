@@ -1,0 +1,13 @@
+{
+ "id": "carton",
+ "kind": "prop",
+ "name": "종이 상자",
+ "color": "#c2a27a",
+ "mass": 4,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.22, 0], "size": [0.55, 0.44, 0.45] },
+  { "shape": "box", "pos": [0, 0.441, 0], "size": [0.55, 0.005, 0.07], "color": "#e2d3b8", "collide": false }
+ ],
+ "look": "A cardboard box"
+}

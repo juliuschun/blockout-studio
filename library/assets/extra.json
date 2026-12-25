@@ -1,0 +1,9 @@
+{
+ "id": "extra",
+ "kind": "person",
+ "name": "행인",
+ "color": "#8c939b",
+ "height": 1.72,
+ "body": "mannequin",
+ "look": "An ordinary passer-by in grey clothes"
+}

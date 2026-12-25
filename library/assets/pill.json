@@ -1,0 +1,9 @@
+{
+ "id": "pill",
+ "kind": "person",
+ "name": "알약 인물",
+ "color": "#e51c1c",
+ "height": 1.78,
+ "body": "pill",
+ "look": "A person"
+}

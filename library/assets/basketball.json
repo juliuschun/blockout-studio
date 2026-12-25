@@ -1,0 +1,24 @@
+{
+ "id": "basketball",
+ "kind": "prop",
+ "name": "농구공",
+ "color": "#e8772e",
+ "radius": 0.125,
+ "trail": "#ffb05a",
+ "look": "An orange basketball",
+ "parts": [
+  {
+   "shape": "sphere",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    0.25,
+    0.25,
+    0.25
+   ]
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "name": "드리블 후 점프슛",
+ "tags": [
+  "농구"
+ ],
+ "seconds": 3.067,
+ "travel": [
+  0.472,
+  -0.227
+ ],
+ "turn": -67.1,
+ "loop": false,
+ "top": 1.233,
+ "source": "CMU Motion Capture 06_15"
+}

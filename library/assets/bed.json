@@ -1,0 +1,16 @@
+{
+ "id": "bed",
+ "kind": "prop",
+ "name": "침대",
+ "color": "#c9ccd2",
+ "mass": 70,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.22, 0], "size": [2.05, 0.26, 1.5], "color": "#7b6248" },
+  { "shape": "box", "pos": [0.03, 0.43, 0], "size": [1.95, 0.2, 1.42] },
+  { "shape": "box", "pos": [-1.02, 0.6, 0], "size": [0.06, 1.1, 1.5], "color": "#7b6248" },
+  { "shape": "box", "pos": [-0.74, 0.58, -0.36], "size": [0.38, 0.12, 0.56], "color": "#eceef2" },
+  { "shape": "box", "pos": [-0.74, 0.58, 0.36], "size": [0.38, 0.12, 0.56], "color": "#eceef2" }
+ ],
+ "look": "A double bed"
+}

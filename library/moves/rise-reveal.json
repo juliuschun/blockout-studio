@@ -1,0 +1,36 @@
+{
+ "id": "rise-reveal",
+ "name": "등 뒤에서 솟아올라 풍경 보여 주기",
+ "note": "인물 뒤에서 떠올라 앞에 펼쳐진 곳을 드러낸다. 도착, 규모",
+ "tags": [
+  "공개",
+  "규모"
+ ],
+ "camera": {
+  "move": "track",
+  "space": "subject",
+  "keys": [
+   {
+    "at": 0,
+    "size": 1.3,
+    "azimuth": 180,
+    "elevation": 3,
+    "lens": 28
+   },
+   {
+    "at": 0.3,
+    "size": 1.6,
+    "azimuth": 180,
+    "elevation": 6,
+    "lens": 28
+   },
+   {
+    "at": 1,
+    "size": 9,
+    "azimuth": 180,
+    "elevation": 34,
+    "lens": 24
+   }
+  ]
+ }
+}

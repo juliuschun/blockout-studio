@@ -1,0 +1,9 @@
+{
+ "id": "child",
+ "kind": "person",
+ "name": "아이",
+ "color": "#23b26d",
+ "height": 1.22,
+ "body": "mannequin",
+ "look": "A small child in a green hoodie"
+}

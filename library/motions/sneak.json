@@ -1,0 +1,16 @@
+{
+ "name": "살금살금 걷기",
+ "tags": [
+  "이동",
+  "긴장"
+ ],
+ "seconds": 1.233,
+ "travel": [
+  0.757,
+  0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 0.987,
+ "source": "CMU Motion Capture 77_29"
+}

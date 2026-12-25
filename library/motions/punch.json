@@ -1,0 +1,15 @@
+{
+ "name": "주먹 지르기",
+ "tags": [
+  "싸움"
+ ],
+ "seconds": 3.4,
+ "travel": [
+  -0.031,
+  -0.049
+ ],
+ "turn": -12.7,
+ "loop": false,
+ "top": 1.004,
+ "source": "CMU Motion Capture 02_05"
+}

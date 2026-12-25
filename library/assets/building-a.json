@@ -1,0 +1,30 @@
+{
+ "id": "building-a",
+ "kind": "prop",
+ "name": "건물 A",
+ "color": "#b4b2ae",
+ "fixed": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 4.5, 0], "size": [6, 9, 6] },
+  { "shape": "box", "pos": [-2, 1.9, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 1.9, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [2, 1.9, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-2, 4.6, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 4.6, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [2, 4.6, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-2, 7.300000000000001, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 7.300000000000001, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [2, 7.300000000000001, -3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-2, 1.9, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 1.9, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [2, 1.9, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-2, 4.6, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 4.6, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [2, 4.6, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-2, 7.300000000000001, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 7.300000000000001, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [2, 7.300000000000001, 3.01], "size": [1, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 9.1, 0], "size": [6.3, 0.25, 6.3], "color": "#9a9895" }
+ ],
+ "look": "A three-storey city building"
+}

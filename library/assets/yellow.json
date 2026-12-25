@@ -1,0 +1,10 @@
+{
+ "id": "yellow",
+ "kind": "person",
+ "name": "옐로",
+ "color": "#f2bd00",
+ "height": 1.84,
+ "body": "mannequin",
+ "build": 1.12,
+ "look": "A tall broad-shouldered man in a yellow raincoat"
+}

@@ -1,0 +1,41 @@
+{
+ "id": "living-room",
+ "name": "거실",
+ "look": "A lived-in apartment living room",
+ "ground": { "y": 0, "color": "#b59a78" },
+ "light": { "preset": "indoor" },
+ "items": [
+  {
+   "id": "wall-back",
+   "parts": [
+    { "pos": [0, 1.4, 0], "size": [0.14, 2.8, 7] }
+   ],
+   "color": "#d8d2c6",
+   "pos": [-4, 0, 0]
+  },
+  {
+   "id": "wall-side",
+   "parts": [
+    { "pos": [0, 1.4, 0], "size": [8, 2.8, 0.14] }
+   ],
+   "color": "#cdc7bb",
+   "pos": [0, 0, -3.5]
+  },
+  { "id": "window", "asset": "window", "pos": [-3.9, 1.6, 1.4] },
+  { "id": "door", "asset": "door", "pos": [2.4, 0, -3.4], "yaw": 90 },
+  {
+   "id": "rug",
+   "parts": [
+    { "pos": [0, 0.01, 0], "size": [2.6, 0.02, 3.2], "collide": false }
+   ],
+   "color": "#8c5a50",
+   "pos": [-1.2, 0, 0]
+  },
+  { "id": "sofa", "asset": "sofa", "pos": [-2.7, 0, 0] },
+  { "id": "coffee-table", "asset": "coffee-table", "pos": [-1.2, 0, 0] },
+  { "id": "armchair", "asset": "armchair", "pos": [-0.6, 0, -2.3], "yaw": 80 },
+  { "id": "bookshelf", "asset": "bookshelf", "pos": [-1.9, 0, -3.2], "yaw": 90 },
+  { "id": "lamp", "asset": "floor-lamp", "pos": [-3.3, 0, -1.9] },
+  { "id": "plant", "asset": "plant", "pos": [-3.4, 0, 2.7] }
+ ]
+}

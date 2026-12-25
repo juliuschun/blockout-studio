@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "studio": { "command": "/bin/sh", "args": ["${CLAUDE_PROJECT_DIR:-.}/studio", "mcp"] }
+  }
+}

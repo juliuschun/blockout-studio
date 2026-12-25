@@ -1,0 +1,16 @@
+{
+ "name": "무거운 것을 밀며 가기",
+ "tags": [
+  "이동",
+  "힘"
+ ],
+ "seconds": 1.567,
+ "travel": [
+  0.889,
+  0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 0.855,
+ "source": "CMU Motion Capture 81_05"
+}

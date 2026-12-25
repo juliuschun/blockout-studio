@@ -1,0 +1,30 @@
+{
+ "id": "lead-front",
+ "name": "앞에서 이끌며 얼굴 보기",
+ "note": "뒷걸음치듯 앞서가며 달려오는 얼굴을 담는다",
+ "tags": [
+  "추격",
+  "표정"
+ ],
+ "camera": {
+  "move": "track",
+  "space": "subject",
+  "handheld": 0.3,
+  "keys": [
+   {
+    "at": 0,
+    "size": 1.5,
+    "azimuth": 12,
+    "elevation": 2,
+    "lens": 40
+   },
+   {
+    "at": 1,
+    "size": 1.2,
+    "azimuth": 0,
+    "elevation": 2,
+    "lens": 40
+   }
+  ]
+ }
+}

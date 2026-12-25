@@ -1,0 +1,12 @@
+{
+ "id": "sample",
+ "title": "견본 단편",
+ "fps": 24,
+ "width": 1280,
+ "height": 720,
+ "look": "Cinematic live action, natural light, 35mm film grain",
+ "sequences": [
+  { "id": "q1", "title": "도주", "scenes": [ "chase", "crash" ] },
+  { "id": "q2", "title": "은신처", "scenes": [ "blast" ] }
+ ]
+}

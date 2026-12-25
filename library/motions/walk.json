@@ -1,0 +1,15 @@
+{
+ "name": "걷기",
+ "tags": [
+  "이동"
+ ],
+ "seconds": 1.033,
+ "travel": [
+  1.381,
+  0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 1.018,
+ "source": "CMU Motion Capture 02_01"
+}

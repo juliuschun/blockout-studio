@@ -1,0 +1,19 @@
+{
+ "id": "chair",
+ "kind": "prop",
+ "name": "의자",
+ "color": "#9a7b55",
+ "mass": 6,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.45, 0], "size": [0.44, 0.05, 0.44] },
+  { "shape": "box", "pos": [-0.2, 0.75, 0], "size": [0.04, 0.6, 0.42] },
+  { "shape": "box", "pos": [0.18, 0.22, -0.18], "size": [0.04, 0.44, 0.04] },
+  { "shape": "box", "pos": [-0.18, 0.22, -0.18], "size": [0.04, 0.44, 0.04] },
+  { "shape": "box", "pos": [0.18, 0.22, 0.18], "size": [0.04, 0.44, 0.04] },
+  { "shape": "box", "pos": [-0.18, 0.22, 0.18], "size": [0.04, 0.44, 0.04] }
+ ],
+ "seats": { "seat": [0, 0, 0] },
+ "pose": "sit",
+ "look": "A wooden chair"
+}

@@ -1,0 +1,15 @@
+{
+ "name": "달려와 크게 도약",
+ "tags": [
+  "점프"
+ ],
+ "seconds": 1.467,
+ "travel": [
+  4.467,
+  -0.024
+ ],
+ "turn": -8.2,
+ "loop": false,
+ "top": 1.349,
+ "source": "CMU Motion Capture 49_04"
+}

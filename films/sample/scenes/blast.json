@@ -1,0 +1,96 @@
+{
+ "id": "blast",
+ "title": "거실 폭발",
+ "set": "living-room",
+ "actors": [
+  {
+   "id": "red",
+   "asset": "red",
+   "keys": [
+    { "t": 0, "pos": [-2.1, 0, 0.45], "ride": "sofa", "seat": "right", "pose": "sit" },
+    { "t": 2.6, "pos": [-1.9, 0, 2.3], "pose": "stand" },
+    { "t": 3.6, "pos": [1.6, 0, 2.5], "pose": "stand" },
+    { "t": 4.1, "pos": [2.4, 0, 2.6], "yaw": 180, "pose": "crouch" },
+    { "t": 7, "pos": [2.4, 0, 2.6], "yaw": 180 },
+    { "t": 8, "pos": [2.4, 0, 2.6], "yaw": 180, "pose": "stand" }
+   ],
+   "actions": [
+    { "do": "look", "t": 0.8, "until": 2.2, "at": "bomb" }
+   ]
+  },
+  {
+   "id": "blue",
+   "asset": "blue",
+   "keys": [
+    { "t": 0, "pos": [2.4, 0, -2.6], "yaw": 110 },
+    { "t": 0.6, "pos": [2.4, 0, -2.6], "yaw": 110 },
+    { "t": 2, "pos": [2.6, 0, -0.4], "yaw": 180, "pose": "stand" },
+    { "t": 2.5, "pos": [2.7, 0, -0.4], "yaw": 180, "pose": "point" },
+    { "t": 3.5, "pos": [2.8, 0, -0.4], "yaw": 180, "pose": "crouch" }
+   ]
+  },
+  { "id": "bomb", "asset": "suitcase", "pos": [-3.25, 0, -1.45], "yaw": 60 }
+ ],
+ "events": [
+  { "id": "boom", "type": "blast", "t": 4.4, "at": "bomb", "radius": 3.4, "strength": "strong" }
+ ],
+ "shots": [
+  {
+   "id": "s1",
+   "end": 2.2,
+   "action": "레드가 소파에서 가방을 발견하고 블루가 들어온다",
+   "status": "draft",
+   "camera": {
+    "target": "red",
+    "move": "pan",
+    "keys": [
+     { "at": 0, "distance": 3.4, "azimuth": 62, "elevation": 8, "lens": 40 },
+     { "at": 1, "distance": 2.6, "azimuth": 66, "elevation": 5, "lens": 40 }
+    ]
+   }
+  },
+  {
+   "id": "s2",
+   "end": 4.1,
+   "action": "블루가 외치고 레드가 뛰쳐나온다",
+   "status": "draft",
+   "camera": {
+    "target": "red",
+    "move": "pan",
+    "handheld": 0.6,
+    "keys": [
+     { "at": 0, "distance": 8.6, "azimuth": 72, "elevation": 12, "lens": 35 }
+    ]
+   }
+  },
+  {
+   "id": "s3",
+   "end": 7,
+   "action": "폭발에 소파와 가구가 날아간다",
+   "status": "draft",
+   "camera": {
+    "target": [-1.4, 0.8, 0.2],
+    "move": "pan",
+    "handheld": 0.4,
+    "keys": [
+     { "at": 0, "distance": 8, "azimuth": 70, "elevation": 12, "lens": 24 },
+     { "at": 1, "distance": 6.8, "azimuth": 62, "elevation": 9, "lens": 24 }
+    ]
+   }
+  },
+  {
+   "id": "s4",
+   "end": 9.5,
+   "action": "레드가 천천히 일어나 엉망이 된 거실을 본다",
+   "status": "draft",
+   "camera": {
+    "target": "red",
+    "move": "pan",
+    "keys": [
+     { "at": 0, "distance": 3.6, "azimuth": 112, "elevation": 14, "lens": 28 },
+     { "at": 1, "distance": 3, "azimuth": 104, "elevation": 10, "lens": 28 }
+    ]
+   }
+  }
+ ]
+}

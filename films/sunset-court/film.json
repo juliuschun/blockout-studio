@@ -1,0 +1,176 @@
+{
+ "id": "sunset-court",
+ "title": "노을 코트",
+ "fps": 24,
+ "width": 1280,
+ "height": 720,
+ "look": "Hand-drawn anime, bold ink lines, saturated sunset colors, dynamic smears",
+ "sequences": [
+  {
+   "id": "q1",
+   "title": "주고받기",
+   "scenes": [
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "id": "q2",
+   "title": "뒤집기",
+   "scenes": [
+    "s3",
+    "s4"
+   ]
+  }
+ ],
+ "edit": {
+  "clips": [
+   {
+    "id": "s1-c1",
+    "scene": "s1",
+    "shot": "c1"
+   },
+   {
+    "id": "s1-c2",
+    "scene": "s1",
+    "shot": "c2"
+   },
+   {
+    "id": "s1-c3",
+    "scene": "s1",
+    "shot": "c3",
+    "speed": 0.7
+   },
+   {
+    "id": "s1-c4",
+    "scene": "s1",
+    "shot": "c4"
+   },
+   {
+    "id": "s1-c5",
+    "scene": "s1",
+    "shot": "c5",
+    "speed": 0.7
+   },
+   {
+    "id": "s1-c6",
+    "scene": "s1",
+    "shot": "c6"
+   },
+   {
+    "id": "s1-c7",
+    "scene": "s1",
+    "shot": "c7"
+   },
+   {
+    "id": "s2-c1",
+    "scene": "s2",
+    "shot": "c1"
+   },
+   {
+    "id": "s2-c2",
+    "scene": "s2",
+    "shot": "c2"
+   },
+   {
+    "id": "s2-c3",
+    "scene": "s2",
+    "shot": "c3",
+    "speed": 0.75
+   },
+   {
+    "id": "s2-c4",
+    "scene": "s2",
+    "shot": "c4",
+    "speed": 0.7
+   },
+   {
+    "id": "s2-c5",
+    "scene": "s2",
+    "shot": "c5"
+   },
+   {
+    "id": "s3-c1",
+    "scene": "s3",
+    "shot": "c1"
+   },
+   {
+    "id": "s3-c2",
+    "scene": "s3",
+    "shot": "c2"
+   },
+   {
+    "id": "s3-c3",
+    "scene": "s3",
+    "shot": "c3",
+    "speed": 0.75
+   },
+   {
+    "id": "s3-c4",
+    "scene": "s3",
+    "shot": "c4",
+    "speed": 0.4
+   },
+   {
+    "id": "s3-c5",
+    "scene": "s3",
+    "shot": "c5"
+   },
+   {
+    "id": "s3-c6",
+    "scene": "s3",
+    "shot": "c6"
+   },
+   {
+    "id": "s4-c1",
+    "scene": "s4",
+    "shot": "c1"
+   },
+   {
+    "id": "s4-c2",
+    "scene": "s4",
+    "shot": "c2"
+   },
+   {
+    "id": "s4-c3",
+    "scene": "s4",
+    "shot": "c3"
+   },
+   {
+    "id": "s4-c4",
+    "scene": "s4",
+    "shot": "c4",
+    "speed": 0.38
+   },
+   {
+    "id": "s4-x1",
+    "scene": "s4",
+    "shot": "x1",
+    "speed": 0.5
+   },
+   {
+    "id": "s4-c5",
+    "scene": "s4",
+    "shot": "c5",
+    "speed": 0.6
+   },
+   {
+    "id": "s4-c6",
+    "scene": "s4",
+    "shot": "c6"
+   }
+  ],
+  "over": []
+ },
+ "sound": [
+  {
+   "id": "court",
+   "file": "court.wav",
+   "name": "코트 효과음(합성)",
+   "at": 0,
+   "in": 0,
+   "out": 39.11,
+   "gain": 1
+  }
+ ]
+}

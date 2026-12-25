@@ -1,0 +1,15 @@
+{
+ "name": "전력 질주",
+ "tags": [
+  "이동"
+ ],
+ "seconds": 0.7,
+ "travel": [
+  2.789,
+  -0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 1.059,
+ "source": "CMU Motion Capture 09_01"
+}

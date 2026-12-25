@@ -1,0 +1,12 @@
+{
+ "id": "ball",
+ "kind": "prop",
+ "name": "공",
+ "color": "#e8e8e8",
+ "mass": 0.45,
+ "movable": true,
+ "parts": [
+  { "shape": "sphere", "pos": [0, 0.12, 0], "size": [0.24, 0.24, 0.24] }
+ ],
+ "look": "A ball"
+}

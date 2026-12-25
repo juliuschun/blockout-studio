@@ -1,0 +1,26 @@
+{
+ "id": "hoop-haram",
+ "kind": "person",
+ "body": "athlete",
+ "name": "도하람 (글라이더스 64)",
+ "team": "GLIDERS",
+ "uniform": {
+  "trim": "#fff3d6",
+  "shorts": "#12b59a",
+  "number": "#fff3d6",
+  "shoes": "#fff3d6",
+  "socks": "#fff3d6"
+ },
+ "back": "HARAM",
+ "number": 64,
+ "color": "#17c7a8",
+ "height": 1.8,
+ "build": 0.93,
+ "skin": "#e0ac82",
+ "hair": {
+  "style": "tail",
+  "color": "#5a2d1c"
+ },
+ "wrist": "#ff8a3c",
+ "look": "A quick, wiry point guard with a high chestnut ponytail, mint green jersey number 64 with cream trim, cream sneakers, one orange wristband"
+}

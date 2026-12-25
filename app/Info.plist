@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>local.blockout.studio</string>
+  <key>CFBundleName</key><string>블록아웃 스튜디오</string>
+  <key>CFBundleDisplayName</key><string>블록아웃 스튜디오</string>
+  <key>CFBundleExecutable</key><string>studio</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleDevelopmentRegion</key><string>ko</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSMicrophoneUsageDescription</key><string>말로 노트를 남기고 장면을 고칠 때 마이크를 씁니다.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>말한 내용을 글로 받아쓸 때 씁니다.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>문서 폴더 안의 blockout-studio 폴더에 있는 작품을 열고 저장합니다.</string>
+  <key>StudioFolder</key><string></string>
+  <key>StudioPort</key><string>8771</string>
+</dict></plist>

@@ -1,0 +1,26 @@
+{
+ "id": "hoop-taegang",
+ "kind": "person",
+ "body": "athlete",
+ "name": "우태강 (앵커스 46)",
+ "team": "ANCHORS",
+ "uniform": {
+  "trim": "#ff3d8b",
+  "shorts": "#2b2836",
+  "number": "#ff3d8b",
+  "shoes": "#ff3d8b",
+  "socks": "#2b2836"
+ },
+ "back": "TAEGANG",
+ "number": 46,
+ "color": "#35313f",
+ "height": 2.1,
+ "build": 1.24,
+ "skin": "#b97b52",
+ "hair": {
+  "style": "bald",
+  "color": "#2a2026"
+ },
+ "beard": true,
+ "look": "A towering, broad center with a shaved head and full beard, charcoal jersey number 46 with magenta trim"
+}

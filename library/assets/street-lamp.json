@@ -1,0 +1,13 @@
+{
+ "id": "street-lamp",
+ "kind": "prop",
+ "name": "가로등",
+ "color": "#565b61",
+ "fixed": true,
+ "parts": [
+  { "shape": "cylinder", "pos": [0, 2.1, 0], "size": [0.13, 4.2, 0.13] },
+  { "shape": "box", "pos": [0, 4.2, 0.3], "size": [0.18, 0.1, 0.7] },
+  { "shape": "box", "pos": [0, 4.14, 0.5], "size": [0.14, 0.04, 0.26], "color": "#fff3d2", "glow": true }
+ ],
+ "look": "A street lamp"
+}

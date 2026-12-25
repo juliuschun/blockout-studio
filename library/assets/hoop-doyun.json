@@ -1,0 +1,26 @@
+{
+ "id": "hoop-doyun",
+ "kind": "person",
+ "body": "athlete",
+ "name": "마도윤 (글라이더스 88)",
+ "team": "GLIDERS",
+ "uniform": {
+  "trim": "#fff3d6",
+  "shorts": "#12b59a",
+  "number": "#fff3d6",
+  "shoes": "#fff3d6",
+  "socks": "#fff3d6"
+ },
+ "back": "DOYUN",
+ "number": 88,
+ "color": "#17c7a8",
+ "height": 1.9,
+ "build": 1.12,
+ "skin": "#d99f77",
+ "hair": {
+  "style": "bun",
+  "color": "#20242e"
+ },
+ "band": "#fff3d6",
+ "look": "A sturdy forward with a black top knot and cream headband, mint green jersey number 88"
+}

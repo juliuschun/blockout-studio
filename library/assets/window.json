@@ -1,0 +1,13 @@
+{
+ "id": "window",
+ "kind": "prop",
+ "name": "창문",
+ "color": "#cfe6f5",
+ "fixed": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0, 0], "size": [0.03, 1.2, 1.5], "glow": true },
+  { "shape": "box", "pos": [0.02, 0, 0], "size": [0.05, 1.26, 0.05], "color": "#f1efea" },
+  { "shape": "box", "pos": [0.02, 0, 0], "size": [0.05, 0.05, 1.56], "color": "#f1efea" }
+ ],
+ "look": "A bright window"
+}

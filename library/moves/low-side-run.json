@@ -1,0 +1,30 @@
+{
+ "id": "low-side-run",
+ "name": "낮게 붙어 나란히 달리기",
+ "note": "땅 가까이에서 옆으로 나란히 달린다. 속도감이 크다",
+ "tags": [
+  "추격",
+  "속도"
+ ],
+ "camera": {
+  "move": "track",
+  "space": "subject",
+  "handheld": 0.45,
+  "keys": [
+   {
+    "at": 0,
+    "size": 1.9,
+    "azimuth": 100,
+    "elevation": -7,
+    "lens": 24
+   },
+   {
+    "at": 1,
+    "size": 1.8,
+    "azimuth": 62,
+    "elevation": -5,
+    "lens": 24
+   }
+  ]
+ }
+}

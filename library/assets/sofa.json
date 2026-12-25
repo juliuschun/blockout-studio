@@ -1,0 +1,19 @@
+{
+ "id": "sofa",
+ "kind": "prop",
+ "name": "소파",
+ "color": "#6f7f95",
+ "mass": 45,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.24, 0], "size": [0.9, 0.3, 2.1] },
+  { "shape": "box", "pos": [-0.36, 0.6, 0], "size": [0.24, 0.66, 2.1] },
+  { "shape": "box", "pos": [0.02, 0.42, -0.98], "size": [0.92, 0.44, 0.2] },
+  { "shape": "box", "pos": [0.1, 0.45, -0.45], "size": [0.66, 0.16, 0.86], "color": "#8292a8" },
+  { "shape": "box", "pos": [0.02, 0.42, 0.98], "size": [0.92, 0.44, 0.2] },
+  { "shape": "box", "pos": [0.1, 0.45, 0.45], "size": [0.66, 0.16, 0.86], "color": "#8292a8" }
+ ],
+ "seats": { "left": [0.05, 0.02, -0.45], "right": [0.05, 0.02, 0.45], "middle": [0.05, 0.02, 0] },
+ "pose": "sit",
+ "look": "A three-seat fabric sofa"
+}

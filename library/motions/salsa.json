@@ -1,0 +1,15 @@
+{
+ "name": "살사",
+ "tags": [
+  "춤"
+ ],
+ "seconds": 8.4,
+ "travel": [
+  0.452,
+  -0.12
+ ],
+ "turn": -284.0,
+ "loop": false,
+ "top": 1.038,
+ "source": "CMU Motion Capture 60_01"
+}

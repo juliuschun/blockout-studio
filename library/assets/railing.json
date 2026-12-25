@@ -1,0 +1,17 @@
+{
+ "id": "railing",
+ "kind": "prop",
+ "name": "난간",
+ "color": "#6b7077",
+ "fixed": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 1, 0], "size": [4, 0.06, 0.06] },
+  { "shape": "box", "pos": [0, 0.55, 0], "size": [4, 0.04, 0.04] },
+  { "shape": "box", "pos": [-1.9, 0.5, 0], "size": [0.05, 1, 0.05] },
+  { "shape": "box", "pos": [-0.95, 0.5, 0], "size": [0.05, 1, 0.05] },
+  { "shape": "box", "pos": [0, 0.5, 0], "size": [0.05, 1, 0.05] },
+  { "shape": "box", "pos": [0.95, 0.5, 0], "size": [0.05, 1, 0.05] },
+  { "shape": "box", "pos": [1.9, 0.5, 0], "size": [0.05, 1, 0.05] }
+ ],
+ "look": "A metal railing"
+}

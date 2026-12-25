@@ -1,0 +1,139 @@
+{
+ "id": "chase",
+ "title": "거리 추격",
+ "set": "city-street",
+ "actors": [
+  {
+   "id": "red",
+   "asset": "red",
+   "keys": [
+    { "t": 0, "pos": [-15.5, 0, 0], "yaw": 0 },
+    { "t": 1.4, "pos": [-11.6, 0, 0] },
+    { "t": 5.4, "pos": [6.2, 0, 0] },
+    { "t": 6.7, "pos": [8.6, 0, 0], "yaw": 0 },
+    { "t": 7.6, "pos": [8.6, 0, 0], "yaw": 0 },
+    { "t": 8.4, "pos": [8.6, 0, 0], "yaw": 180 }
+   ],
+   "actions": [
+    { "do": "jump", "t": 3.9, "height": 0.55 },
+    { "do": "look", "t": 9.6, "until": 12, "at": "yellow" }
+   ]
+  },
+  {
+   "id": "blue",
+   "asset": "blue",
+   "keys": [
+    { "t": 0, "pos": [-20, 0, 0.9] },
+    { "t": 1.4, "pos": [-16, 0, 0.9] },
+    { "t": 5.4, "pos": [1.8, 0, 0.9] },
+    { "t": 6.8, "pos": [4.6, 0, 0.9], "yaw": 0 },
+    { "t": 7.6, "pos": [4.6, 0, 0.9], "yaw": 0 },
+    { "t": 9.5, "pos": [6, 0, 0.7], "yaw": 0 }
+   ]
+  },
+  {
+   "id": "yellow",
+   "asset": "yellow",
+   "keys": [
+    { "t": 0, "pos": [10.6, 0, -13], "yaw": 100 },
+    { "t": 6.6, "pos": [10.6, 0, -13], "yaw": 100 },
+    { "t": 11.6, "pos": [9.4, 0, -3] }
+   ]
+  },
+  {
+   "id": "car",
+   "asset": "sedan",
+   "color": "#7f8892",
+   "keys": [
+    { "t": 0, "pos": [11.8, 0, 52], "yaw": -90 },
+    { "t": 5.8, "pos": [11.8, 0, 9] },
+    { "t": 7.2, "pos": [11.6, 0, 0.6], "yaw": -112 }
+   ]
+  },
+  {
+   "id": "crates",
+   "asset": "crate",
+   "pos": [-0.4, 0, -2.1],
+   "physics": {},
+   "repeat": { "count": 2, "step": [0.95, 0, 0.1] }
+  },
+  { "id": "hurdle", "asset": "carton", "pos": [0.55, 0, 0], "color": "#b48f63" }
+ ],
+ "events": [
+  { "id": "crates-fall", "type": "push", "t": 5, "target": "crates#2", "strength": "weak", "direction": [0.6, 0.4, 1] }
+ ],
+ "shots": [
+  {
+   "id": "s1",
+   "end": 3,
+   "action": "레드가 달아나고 블루가 뒤쫓는다",
+   "status": "review",
+   "camera": {
+    "target": "red",
+    "move": "pan",
+    "keys": [
+     { "at": 0, "distance": 8.5, "azimuth": -72, "elevation": 24, "lens": 28 }
+    ]
+   }
+  },
+  {
+   "id": "s2",
+   "end": 5.6,
+   "action": "나란히 질주하다 레드가 상자를 뛰어넘는다",
+   "status": "review",
+   "camera": {
+    "target": "red",
+    "move": "track",
+    "handheld": 0.5,
+    "keys": [
+     { "at": 0, "distance": 4.4, "azimuth": 22, "elevation": -7, "lens": 24, "aim": [-1.2, -0.2, 0.3] },
+     { "at": 1, "distance": 4, "azimuth": 8, "elevation": -5, "lens": 24, "aim": [-0.6, -0.2, 0.3] }
+    ]
+   }
+  },
+  {
+   "id": "s3",
+   "end": 7.8,
+   "action": "차가 끼어들어 급정거하고 레드가 멈춘다",
+   "status": "draft",
+   "camera": {
+    "target": [9.6, 1, 1.4],
+    "move": "pan",
+    "keys": [
+     { "at": 0, "distance": 8.6, "azimuth": -112, "elevation": 9, "lens": 24 }
+    ]
+   }
+  },
+  {
+   "id": "s4",
+   "end": 10,
+   "action": "레드가 돌아서서 블루와 마주 본다",
+   "status": "draft",
+   "camera": {
+    "target": "red",
+    "move": "pan",
+    "keys": [
+     { "at": 0, "distance": 5.6, "azimuth": -68, "elevation": 6, "lens": 45 },
+     { "at": 1, "distance": 4.9, "azimuth": -67, "elevation": 5, "lens": 45 }
+    ]
+   }
+  },
+  {
+   "id": "s5",
+   "end": 12.5,
+   "action": "옐로가 마지막 길을 막는다",
+   "status": "draft",
+   "camera": {
+    "target": [
+     "red",
+     "yellow"
+    ],
+    "move": "pan",
+    "keys": [
+     { "at": 0, "distance": 9.5, "azimuth": 146, "elevation": 14, "lens": 28 },
+     { "at": 1, "distance": 12.5, "azimuth": 150, "elevation": 42, "lens": 28 }
+    ]
+   }
+  }
+ ]
+}

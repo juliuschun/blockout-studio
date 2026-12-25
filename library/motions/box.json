@@ -1,0 +1,15 @@
+{
+ "name": "권투",
+ "tags": [
+  "싸움"
+ ],
+ "seconds": 7.567,
+ "travel": [
+  0.206,
+  0.316
+ ],
+ "turn": -30.1,
+ "loop": false,
+ "top": 1.061,
+ "source": "CMU Motion Capture 14_01"
+}

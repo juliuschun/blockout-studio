@@ -1,0 +1,8 @@
+{
+ "id": "empty",
+ "name": "빈 무대",
+ "look": "An empty neutral studio",
+ "ground": { "y": 0, "color": "#a9adb2" },
+ "light": { "preset": "day" },
+ "items": []
+}

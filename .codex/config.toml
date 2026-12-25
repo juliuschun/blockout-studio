@@ -1,0 +1,7 @@
+# 이 폴더에서 연 Codex에만 적용된다(폴더를 신뢰한다고 답한 뒤).
+[mcp_servers.studio]
+command = "/bin/sh"
+args = ["./studio", "mcp"]
+startup_timeout_sec = 20
+tool_timeout_sec = 90
+default_tools_approval_mode = "approve"

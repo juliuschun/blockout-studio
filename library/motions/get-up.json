@@ -1,0 +1,15 @@
+{
+ "name": "엎드렸다 일어나기",
+ "tags": [
+  "회복"
+ ],
+ "seconds": 3.6,
+ "travel": [
+  -0.558,
+  -0.176
+ ],
+ "turn": 3.7,
+ "loop": false,
+ "top": 0.941,
+ "source": "CMU Motion Capture 77_16"
+}

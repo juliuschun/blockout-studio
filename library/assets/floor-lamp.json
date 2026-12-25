@@ -1,0 +1,15 @@
+{
+ "id": "floor-lamp",
+ "kind": "prop",
+ "name": "스탠드 조명",
+ "color": "#3c3c3c",
+ "mass": 5,
+ "movable": true,
+ "parts": [
+  { "shape": "cylinder", "pos": [0, 0.02, 0], "size": [0.32, 0.04, 0.32] },
+  { "shape": "cylinder", "pos": [0, 0.8, 0], "size": [0.03, 1.55, 0.03] },
+  { "shape": "cylinder", "pos": [0, 1.6, 0], "size": [0.36, 0.3, 0.36], "color": "#fff1d0", "glow": true, "collide": true },
+  { "shape": "light", "pos": [0, 1.6, 0], "intensity": 5, "distance": 7, "color": "#ffdf9e" }
+ ],
+ "look": "A floor lamp"
+}

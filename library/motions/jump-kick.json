@@ -1,0 +1,15 @@
+{
+ "name": "날아 차기",
+ "tags": [
+  "싸움"
+ ],
+ "seconds": 1.567,
+ "travel": [
+  2.384,
+  0.076
+ ],
+ "turn": -82.3,
+ "loop": false,
+ "top": 1.459,
+ "source": "CMU Motion Capture 75_16"
+}

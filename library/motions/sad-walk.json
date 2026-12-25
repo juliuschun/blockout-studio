@@ -1,0 +1,16 @@
+{
+ "name": "축 처져 걷기",
+ "tags": [
+  "이동",
+  "슬픔"
+ ],
+ "seconds": 1.167,
+ "travel": [
+  1.202,
+  -0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 1.01,
+ "source": "CMU Motion Capture 82_10"
+}

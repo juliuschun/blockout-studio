@@ -1,0 +1,15 @@
+{
+ "name": "배를 잡고 웃기",
+ "tags": [
+  "감정"
+ ],
+ "seconds": 5.8,
+ "travel": [
+  0.128,
+  0.241
+ ],
+ "turn": 15.2,
+ "loop": false,
+ "top": 1.039,
+ "source": "CMU Motion Capture 14_17"
+}

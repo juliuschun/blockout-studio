@@ -1,0 +1,15 @@
+{
+ "name": "크로스오버 후 슛",
+ "tags": [
+  "농구"
+ ],
+ "seconds": 3.3,
+ "travel": [
+  0.301,
+  0.059
+ ],
+ "turn": -19.7,
+ "loop": false,
+ "top": 1.102,
+ "source": "CMU Motion Capture 06_14"
+}

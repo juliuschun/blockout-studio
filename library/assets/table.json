@@ -1,0 +1,16 @@
+{
+ "id": "table",
+ "kind": "prop",
+ "name": "테이블",
+ "color": "#8d6f4d",
+ "mass": 24,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.73, 0], "size": [1.5, 0.05, 0.85] },
+  { "shape": "box", "pos": [0.68, 0.35, -0.36], "size": [0.06, 0.7, 0.06] },
+  { "shape": "box", "pos": [-0.68, 0.35, -0.36], "size": [0.06, 0.7, 0.06] },
+  { "shape": "box", "pos": [0.68, 0.35, 0.36], "size": [0.06, 0.7, 0.06] },
+  { "shape": "box", "pos": [-0.68, 0.35, 0.36], "size": [0.06, 0.7, 0.06] }
+ ],
+ "look": "A wooden dining table"
+}

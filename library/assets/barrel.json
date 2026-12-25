@@ -1,0 +1,14 @@
+{
+ "id": "barrel",
+ "kind": "prop",
+ "name": "드럼통",
+ "color": "#5f7f8f",
+ "mass": 40,
+ "movable": true,
+ "parts": [
+  { "shape": "cylinder", "pos": [0, 0.45, 0], "size": [0.6, 0.9, 0.6] },
+  { "shape": "cylinder", "pos": [0, 0.3, 0], "size": [0.63, 0.05, 0.63], "color": "#4a6572", "collide": false },
+  { "shape": "cylinder", "pos": [0, 0.62, 0], "size": [0.63, 0.05, 0.63], "color": "#4a6572", "collide": false }
+ ],
+ "look": "A steel oil drum"
+}

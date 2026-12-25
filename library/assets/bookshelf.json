@@ -1,0 +1,22 @@
+{
+ "id": "bookshelf",
+ "kind": "prop",
+ "name": "책장",
+ "color": "#7b6248",
+ "mass": 50,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [-0.13, 1, 0], "size": [0.03, 2, 1.1] },
+  { "shape": "box", "pos": [0, 1, -0.54], "size": [0.3, 2, 0.04] },
+  { "shape": "box", "pos": [0, 1, 0.54], "size": [0.3, 2, 0.04] },
+  { "shape": "box", "pos": [0, 0.03, 0], "size": [0.3, 0.04, 1.06] },
+  { "shape": "box", "pos": [0, 0.5, 0], "size": [0.3, 0.04, 1.06] },
+  { "shape": "box", "pos": [0, 1, 0], "size": [0.3, 0.04, 1.06] },
+  { "shape": "box", "pos": [0, 1.5, 0], "size": [0.3, 0.04, 1.06] },
+  { "shape": "box", "pos": [0, 1.98, 0], "size": [0.3, 0.04, 1.06] },
+  { "shape": "box", "pos": [0.01, 0.68, -0.1], "size": [0.2, 0.28, 0.72], "color": "#a34b3f", "collide": false },
+  { "shape": "box", "pos": [0.01, 1.18, 0], "size": [0.2, 0.28, 0.72], "color": "#3f6f8f", "collide": false },
+  { "shape": "box", "pos": [0.01, 1.68, 0.1], "size": [0.2, 0.28, 0.72], "color": "#7f8f3f", "collide": false }
+ ],
+ "look": "A tall bookshelf full of books"
+}

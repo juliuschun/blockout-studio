@@ -1,0 +1,38 @@
+{
+ "id": "front-to-profile",
+ "name": "앞에서 옆모습으로 돌아가기",
+ "note": "정면에서 시작해 옆얼굴까지 천천히 돈다. 망설임, 결심",
+ "tags": [
+  "표정"
+ ],
+ "camera": {
+  "move": "track",
+  "space": "subject",
+  "keys": [
+   {
+    "at": 0,
+    "size": 0.8,
+    "azimuth": 5,
+    "elevation": 2,
+    "lens": 50,
+    "aim": [
+     0,
+     0.08,
+     0
+    ]
+   },
+   {
+    "at": 1,
+    "size": 0.7,
+    "azimuth": 88,
+    "elevation": 2,
+    "lens": 50,
+    "aim": [
+     0,
+     0.08,
+     0
+    ]
+   }
+  ]
+ }
+}

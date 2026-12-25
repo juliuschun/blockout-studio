@@ -1,0 +1,13 @@
+{
+ "id": "tree",
+ "kind": "prop",
+ "name": "나무",
+ "color": "#5c8a58",
+ "fixed": true,
+ "parts": [
+  { "shape": "cylinder", "pos": [0, 1.1, 0], "size": [0.28, 2.2, 0.28], "color": "#7a5b40" },
+  { "shape": "sphere", "pos": [0, 3.3, 0], "size": [2.6, 2.6, 2.6], "collide": false },
+  { "shape": "sphere", "pos": [0.7, 2.7, 0.4], "size": [1.6, 1.5, 1.6], "collide": false }
+ ],
+ "look": "A leafy street tree"
+}

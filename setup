@@ -1,0 +1,19 @@
+#!/bin/sh
+# Checks what is installed. Installs nothing. To prepare offline dictation too: ./setup --voice
+# 필요한 것을 점검한다. 아무것도 설치하지 않는다. 받아쓰기까지 준비하려면: ./setup --voice
+cd "$(dirname "$0")" || exit 1; PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS"
+if [ "$(uname)" = Darwin ]; then L="$(defaults read -g AppleLanguages 2>/dev/null | sed -n 2p)"; else L="$LANG"; fi
+case "$L" in *ko*) KO=1;; *) KO=;; esac; t() { if [ "$KO" ]; then echo "$1"; else echo "$2"; fi; }   # t "한국어" "English"
+have() { command -v "$1" >/dev/null 2>&1; }; ok() { echo "✓ $1"; }; no() { echo "✗ $1"; echo "    → $2"; }
+if [ "$1" = "--voice" ]; then
+  have brew || { no "$(t "Homebrew가 없습니다" "Homebrew is missing")" "https://brew.sh"; exit 1; }
+  have whisper-cli || brew install whisper-cpp || exit 1
+  mkdir -p models; M="${2:-large-v3-turbo-q5_0}"
+  [ -f "models/ggml-$M.bin" ] || { t "받아쓰기 모델 $M 을 받습니다(약 570MB)" "Downloading the dictation model $M (about 570 MB)"; curl -L --fail -o "models/.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$M.bin" && mv models/.part "models/ggml-$M.bin" || { rm -f models/.part; exit 1; }; }
+fi
+have python3 && ok "Python: $(python3 --version 2>&1)" || no "$(t "Python 3이 없습니다" "Python 3 is missing")" "xcode-select --install"
+have ffmpeg && ok "$(t "FFmpeg (영상 내보내기)" "FFmpeg (video export)")" || no "$(t "FFmpeg가 없습니다. 편집은 되지만 MP4를 만들 수 없습니다" "FFmpeg is missing. You can edit, but not export MP4")" "brew install ffmpeg"
+if have claude; then claude auth status >/dev/null 2>&1 && ok "$(t "Claude 로그인됨" "Claude Code: signed in")" || no "$(t "Claude는 있지만 로그인이 필요합니다" "Claude Code is installed but not signed in")" "claude auth login"; else no "$(t "claude 명령이 없습니다 (Codex만 있어도 됩니다)" "Claude Code is not installed (Codex alone is enough)")" "https://code.claude.com/docs/en/setup"; fi
+if have codex; then codex login status >/dev/null 2>&1 && ok "$(t "Codex 로그인됨" "Codex: signed in")" || no "$(t "Codex는 있지만 로그인이 필요합니다" "Codex is installed but not signed in")" "codex login"; else no "$(t "codex 명령이 없습니다 (Claude만 있어도 됩니다)" "Codex is not installed (Claude Code alone is enough)")" "https://learn.chatgpt.com/docs/codex/cli"; fi
+if have whisper-cli && ls models/ggml-*.bin >/dev/null 2>&1; then ok "$(t "받아쓰기 (이 Mac 안에서 처리)" "Dictation (runs on this computer)")"; else no "$(t "받아쓰기 도구가 없습니다. 글로 쓰거나 녹음만 남길 수 있습니다" "Offline dictation is not set up (optional). You can still type")" "./setup --voice"; fi
+LOG="${TMPDIR:-/tmp}/blockout-test.log"; python3 -m unittest discover tests >"$LOG" 2>&1 && ok "$(t "자체 시험 통과" "Self-test passed")" || no "$(t "자체 시험 실패" "Self-test failed")" "cat $LOG"

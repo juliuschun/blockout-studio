@@ -1,0 +1,16 @@
+{
+ "name": "다리를 절며 걷기",
+ "tags": [
+  "이동",
+  "부상"
+ ],
+ "seconds": 1.233,
+ "travel": [
+  0.897,
+  0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 0.897,
+ "source": "CMU Motion Capture 77_19"
+}

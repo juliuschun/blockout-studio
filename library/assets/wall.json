@@ -1,0 +1,11 @@
+{
+ "id": "wall",
+ "kind": "prop",
+ "name": "벽",
+ "color": "#d5d0c6",
+ "fixed": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 1.35, 0], "size": [4, 2.7, 0.14] }
+ ],
+ "look": "A plain wall"
+}

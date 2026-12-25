@@ -1,0 +1,15 @@
+{
+ "name": "가볍게 뛰기",
+ "tags": [
+  "이동"
+ ],
+ "seconds": 0.7,
+ "travel": [
+  1.981,
+  -0.0
+ ],
+ "turn": 0,
+ "loop": true,
+ "top": 1.058,
+ "source": "CMU Motion Capture 02_03"
+}

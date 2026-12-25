@@ -1,0 +1,26 @@
+{
+ "id": "hoop-rok",
+ "kind": "person",
+ "body": "athlete",
+ "name": "천이록 (앵커스 39)",
+ "team": "ANCHORS",
+ "uniform": {
+  "trim": "#ff3d8b",
+  "shorts": "#2b2836",
+  "number": "#ff3d8b",
+  "shoes": "#ff3d8b",
+  "socks": "#2b2836"
+ },
+ "back": "IROK",
+ "number": 39,
+ "color": "#35313f",
+ "height": 1.84,
+ "build": 0.95,
+ "skin": "#c98d64",
+ "hair": {
+  "style": "flat",
+  "color": "#3a3fb0"
+ },
+ "band": "#ff3d8b",
+ "look": "A slick guard with a cobalt flat-top and magenta headband, charcoal jersey number 39"
+}

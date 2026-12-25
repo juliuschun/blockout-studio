@@ -1,0 +1,108 @@
+{
+ "id": "city-street",
+ "name": "도심 거리",
+ "look": "A quiet downtown street with mid-rise buildings and an intersection",
+ "ground": { "y": 0, "color": "#77797c" },
+ "light": { "preset": "day" },
+ "items": [
+  {
+   "id": "walk-n",
+   "parts": [
+    { "pos": [0, 0.05, 0], "size": [46.5, 0.1, 2] }
+   ],
+   "color": "#b9b9b6",
+   "pos": [-14.8, 0, -4.4]
+  },
+  {
+   "id": "bldg-n-a",
+   "asset": "building-a",
+   "pos": [5.2, 0, -8.5],
+   "repeat": { "count": 3, "step": [-12.8, 0, 0] }
+  },
+  {
+   "id": "bldg-n-b",
+   "asset": "building-b",
+   "pos": [-1.2, 0, -8.5],
+   "yaw": 0,
+   "repeat": { "count": 3, "step": [-12.8, 0, 0] }
+  },
+  {
+   "id": "far-n",
+   "asset": "building-c",
+   "pos": [18, 0, -8.5],
+   "repeat": { "count": 4, "step": [6.4, 0, 0] }
+  },
+  {
+   "id": "lamp-n",
+   "asset": "street-lamp",
+   "pos": [4, 0.1, -3.7],
+   "yaw": 0,
+   "repeat": { "count": 4, "step": [-9, 0, 0] }
+  },
+  {
+   "id": "walk-s",
+   "parts": [
+    { "pos": [0, 0.05, 0], "size": [46.5, 0.1, 2] }
+   ],
+   "color": "#b9b9b6",
+   "pos": [-14.8, 0, 4.4]
+  },
+  {
+   "id": "bldg-s-a",
+   "asset": "building-a",
+   "pos": [5.2, 0, 8.5],
+   "repeat": { "count": 3, "step": [-12.8, 0, 0] }
+  },
+  {
+   "id": "bldg-s-b",
+   "asset": "building-c",
+   "pos": [-1.2, 0, 8.5],
+   "yaw": 180,
+   "repeat": { "count": 3, "step": [-12.8, 0, 0] }
+  },
+  {
+   "id": "far-s",
+   "asset": "building-b",
+   "pos": [18, 0, 8.5],
+   "repeat": { "count": 4, "step": [6.4, 0, 0] }
+  },
+  {
+   "id": "lamp-s",
+   "asset": "street-lamp",
+   "pos": [4, 0.1, 3.7],
+   "yaw": 180,
+   "repeat": { "count": 4, "step": [-9, 0, 0] }
+  },
+  {
+   "id": "lane",
+   "parts": [
+    { "pos": [0, 0.006, 0], "size": [1.8, 0.012, 0.14], "collide": false }
+   ],
+   "color": "#e9e9e2",
+   "pos": [6, 0, 0],
+   "repeat": { "count": 11, "step": [-4, 0, 0] }
+  },
+  {
+   "id": "crosswalk",
+   "parts": [
+    { "pos": [0, 0.007, 0], "size": [2, 0.014, 0.45], "collide": false }
+   ],
+   "color": "#e9e9e2",
+   "pos": [7.6, 0, -2.7],
+   "repeat": { "count": 7, "step": [0, 0, 0.9] }
+  },
+  {
+   "id": "tree",
+   "asset": "tree",
+   "pos": [-7, 0.1, 4.6],
+   "repeat": { "count": 2, "step": [-13, 0, 0] }
+  },
+  { "id": "trash", "asset": "trashcan", "pos": [1.2, 0.1, -3.9] },
+  {
+   "id": "cone",
+   "asset": "cone",
+   "pos": [-12.5, 0, 2.6],
+   "repeat": { "count": 3, "step": [1.1, 0, 0.15] }
+  }
+ ]
+}

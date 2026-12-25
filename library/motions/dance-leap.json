@@ -1,0 +1,15 @@
+{
+ "name": "돌며 도약하는 춤",
+ "tags": [
+  "춤"
+ ],
+ "seconds": 7.2,
+ "travel": [
+  3.456,
+  0.418
+ ],
+ "turn": 1420.5,
+ "loop": false,
+ "top": 1.381,
+ "source": "CMU Motion Capture 05_06"
+}

@@ -1,0 +1,21 @@
+{
+ "id": "building-c",
+ "kind": "prop",
+ "name": "건물 C",
+ "color": "#c2bdb4",
+ "fixed": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 3.2, 0], "size": [6, 6.4, 6] },
+  { "shape": "box", "pos": [-1.5, 1.9, -3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [1.5, 1.9, -3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-1.5, 4.6, -3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [1.5, 4.6, -3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-1.5, 1.9, 3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [1.5, 1.9, 3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [-1.5, 4.6, 3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [1.5, 4.6, 3.01], "size": [1.5, 1.35, 0.05], "color": "#5d646d", "collide": false },
+  { "shape": "box", "pos": [0, 0.95, 3.03], "size": [1, 1.9, 0.06], "color": "#54483c", "collide": false },
+  { "shape": "box", "pos": [0, 2.6, 3.5], "size": [4.6, 0.08, 1], "color": "#8f4f45", "collide": false }
+ ],
+ "look": "A small shop building with an awning"
+}

@@ -1,0 +1,30 @@
+{
+ "id": "follow-behind",
+ "name": "뒤에서 따라가기",
+ "note": "걷거나 달리는 인물을 등 뒤에서 쫓는다. 추격, 긴 이동",
+ "tags": [
+  "추격",
+  "이동"
+ ],
+ "camera": {
+  "move": "track",
+  "space": "subject",
+  "handheld": 0.3,
+  "keys": [
+   {
+    "at": 0,
+    "size": 1.9,
+    "azimuth": 180,
+    "elevation": 9,
+    "lens": 28
+   },
+   {
+    "at": 1,
+    "size": 1.5,
+    "azimuth": 180,
+    "elevation": 7,
+    "lens": 28
+   }
+  ]
+ }
+}

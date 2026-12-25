@@ -1,0 +1,15 @@
+{
+ "name": "사다리 오르기",
+ "tags": [
+  "이동"
+ ],
+ "seconds": 5.5,
+ "travel": [
+  0.58,
+  0.049
+ ],
+ "turn": 3.2,
+ "loop": false,
+ "top": 1.974,
+ "source": "CMU Motion Capture 14_33"
+}

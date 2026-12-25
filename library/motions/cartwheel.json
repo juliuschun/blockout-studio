@@ -1,0 +1,15 @@
+{
+ "name": "옆돌기",
+ "tags": [
+  "곡예"
+ ],
+ "seconds": 2.7,
+ "travel": [
+  3.135,
+  0.216
+ ],
+ "turn": -26.2,
+ "loop": false,
+ "top": 1.225,
+ "source": "CMU Motion Capture 49_06"
+}

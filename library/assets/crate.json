@@ -1,0 +1,18 @@
+{
+ "id": "crate",
+ "kind": "prop",
+ "name": "나무 상자",
+ "color": "#a58a63",
+ "mass": 18,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.4, 0], "size": [0.8, 0.8, 0.8] },
+  { "shape": "box", "pos": [0, 0.4, -0.405], "size": [0.8, 0.09, 0.02], "color": "#7d6646", "rot": [0, 0, 45], "collide": false },
+  { "shape": "box", "pos": [-0.36, 0.4, 0.405], "size": [0.08, 0.8, 0.02], "color": "#7d6646", "collide": false },
+  { "shape": "box", "pos": [-0.36, 0.4, -0.405], "size": [0.08, 0.8, 0.02], "color": "#7d6646", "collide": false },
+  { "shape": "box", "pos": [0, 0.4, 0.405], "size": [0.8, 0.09, 0.02], "color": "#7d6646", "rot": [0, 0, 45], "collide": false },
+  { "shape": "box", "pos": [0.36, 0.4, 0.405], "size": [0.08, 0.8, 0.02], "color": "#7d6646", "collide": false },
+  { "shape": "box", "pos": [0.36, 0.4, -0.405], "size": [0.08, 0.8, 0.02], "color": "#7d6646", "collide": false }
+ ],
+ "look": "A weathered wooden crate"
+}

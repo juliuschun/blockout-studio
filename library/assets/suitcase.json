@@ -1,0 +1,13 @@
+{
+ "id": "suitcase",
+ "kind": "prop",
+ "name": "여행 가방",
+ "color": "#8a4a3a",
+ "mass": 12,
+ "movable": true,
+ "parts": [
+  { "shape": "box", "pos": [0, 0.34, 0], "size": [0.26, 0.62, 0.46] },
+  { "shape": "box", "pos": [0, 0.68, 0], "size": [0.03, 0.08, 0.2], "color": "#33373c" }
+ ],
+ "look": "A suitcase"
+}

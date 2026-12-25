@@ -1,0 +1,11 @@
+{
+ "id": "ramp",
+ "kind": "prop",
+ "name": "경사로",
+ "color": "#9c9c9c",
+ "fixed": true,
+ "parts": [
+  { "shape": "wedge", "pos": [0, 0.5, 0], "size": [3, 1, 2] }
+ ],
+ "look": "A ramp"
+}

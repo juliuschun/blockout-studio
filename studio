@@ -1,0 +1,6 @@
+#!/bin/sh
+# 블록아웃 스튜디오를 켠다. 사용: ./studio [--port 8771] [--no-open]
+# ./studio mcp 는 Claude Code와 Codex가 스스로 부르는 연결 프로그램이다.
+cd "$(dirname "$0")" || exit 1; PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
+[ "$1" = mcp ] && exec python3 -m server.mcp
+exec python3 -m server.app "$@"

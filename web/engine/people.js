@@ -1,0 +1,116 @@
+// 인물. body가 "mannequin"이면 팔다리가 있고 "pill"이면 원본처럼 줄무늬 알약이다. 앞은 +X.
+import { THREE, clamp, rad, smooth, lerp } from './math.js';
+import { mesh, material } from './props.js';
+import { buildAthlete } from './athlete.js';
+
+// 각도는 도. thigh/shoulder +는 앞으로, knee -는 뒤로 접기, elbow +는 앞으로 접기, lean +는 앞으로 숙이기.
+// hip이 없으면 발이 바닥에 닿도록 엉덩이 높이를 다리에서 계산한다. hip은 키에 대한 비율.
+const base = { lean: 0, pitch: 0, thigh: [0, 0], knee: [0, 0], shoulder: [0, 0], elbow: [10, 10], spread: 6, head: 0, hip: null };
+export const POSES = {
+  stand: {},
+  sit: { hip: .27, thigh: [88, 88], knee: [-88, -88], shoulder: [22, 22], elbow: [45, 45] },
+  'sit-floor': { hip: .07, lean: -8, thigh: [92, 88], knee: [-12, -20], shoulder: [-25, -25], elbow: [5, 5] },
+  drive: { hip: .2, lean: -14, thigh: [78, 78], knee: [-52, -52], shoulder: [72, 72], elbow: [18, 18] },
+  ride: { hip: .3, lean: 18, thigh: [62, 62], knee: [-85, -85], shoulder: [55, 55], elbow: [20, 20], spread: 14 },
+  crouch: { lean: 32, thigh: [105, 85], knee: [-125, -120], shoulder: [35, 25], elbow: [70, 70], head: -20 },
+  kneel: { hip: .31, lean: 4, thigh: [85, 0], knee: [-88, -88] },
+  lie: { hip: .09, pitch: -90, shoulder: [8, 8] },
+  prone: { hip: .09, pitch: 90, shoulder: [150, 150], elbow: [35, 35] },
+  crawl: { hip: .3, pitch: 80, thigh: [82, 60], knee: [-88, -88], shoulder: [88, 70], elbow: [5, 5], head: -45 },
+  fall: { hip: .5, lean: 0, thigh: [30, -20], knee: [-40, -30], shoulder: [120, 60], elbow: [30, 40], spread: 35 },
+  'hands-up': { shoulder: [165, 165], elbow: [15, 15] },
+  'arms-crossed': { shoulder: [38, 38], elbow: [105, 105], spread: 0 },
+  point: { shoulder: [4, 88], elbow: [8, 0] },
+  reach: { lean: 12, shoulder: [78, 78], elbow: [10, 10] },
+  phone: { shoulder: [4, 48], elbow: [10, 128] },
+  carry: { shoulder: [45, 45], elbow: [55, 55] },
+  push: { lean: 22, thigh: [25, -20], knee: [-20, -8], shoulder: [80, 80], elbow: [15, 15] },
+  bound: { lean: 26, shoulder: [-42, -42], elbow: [5, 5], spread: 14, head: -24 }, // 두 팔이 뒤로 묶여 앞으로 쏠림
+  fight: { lean: 6, thigh: [18, -14], knee: [-20, -14], shoulder: [48, 40], elbow: [105, 110] },
+};
+const full = p => ({ ...base, ...p });
+const blend = (a, b, u) => { const o = {}; for (const k in base) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => lerp(v, b[k][i], u)) : k === 'hip' ? (u < 1 && a.hip === b.hip ? a.hip : [a.hip, b.hip, u]) : lerp(a[k], b[k], u); return o; };
+
+/** pose 키 목록에서 시각 t의 자세. 키 시각부터 .5초(또는 blend)에 걸쳐 바뀐다. */
+export function poseAt(keys, t) {
+  let i = -1; while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
+  if (i < 0) return full(POSES[keys[0]?.pose ?? 'stand']);
+  const now = full(POSES[keys[i].pose]);
+  if (i === 0) return now;
+  return blend(full(POSES[keys[i - 1].pose]), now, smooth((t - keys[i].t) / (keys[i].blend ?? .5)));
+}
+
+export function stripes(color, u, v) {
+  const n = 128, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'); g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillRect(0, 0, n, n); g.fillStyle = '#141418';
+  for (const o of [-n, 0]) { g.beginPath(); g.moveTo(o + n * .56, 0); g.lineTo(o + n, 0); g.lineTo(o + n * 2, n); g.lineTo(o + n * 1.56, n); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(u, v); t.anisotropy = 8;
+  return new THREE.MeshLambertMaterial({ map: t });
+}
+
+function face(head, r) {
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * .17, 12, 8), material('#ffffff', true)); e.position.set(r * .93, r * .18, s * r * .37); head.add(e); }
+}
+
+export function buildPerson(asset, color) {
+  if (asset.body === 'athlete') return buildAthlete(asset, color);
+  const H = asset.height ?? 1.75, g = new THREE.Group();
+  if (asset.body === 'pill') {
+    const lean = new THREE.Group(), r = .19 * (asset.build ?? 1), hr = .165, bh = H - 2 * hr + .03; g.add(lean);
+    const body = mesh(new THREE.CapsuleGeometry(r, bh - 2 * r, 10, 32), stripes(color, 2, 3)); body.position.y = bh / 2; lean.add(body);
+    const head = mesh(new THREE.SphereGeometry(hr, 32, 20), stripes(color, 2, 1)); head.position.y = H - hr; lean.add(head); face(head, hr);
+    return { group: g, height: H, pose(p, m) {
+      const hip = Array.isArray(p.hip) ? lerp(p.hip[0] ?? .52, p.hip[1] ?? .52, p.hip[2]) : p.hip ?? .52, flat = clamp(Math.abs(p.pitch) / 90, 0, 1);
+      const crouch = clamp(Math.max(p.thigh[0], p.thigh[1]) / 90, 0, 1);
+      lean.scale.y = lerp(1 - .32 * crouch, 1, flat); lean.position.y = m.lift + Math.abs(Math.sin(m.phase)) * .028 * clamp(m.speed / 4, 0, 1) + (flat ? flat * r : Math.max(0, hip < .4 && crouch > .8 ? hip * H * .3 : 0));
+      lean.rotation.z = -rad(p.lean * .4 + p.pitch + 6.3 * clamp(m.speed / 4.5, 0, 1)); lean.position.x = flat * -Math.sign(p.pitch) * H / 2;
+      head.rotation.set(0, -m.look[0], m.look[1]);
+    } };
+  }
+  const k = H / 1.75, b = asset.build ?? 1, thighL = .45 * k, shinL = .44 * k, foot = .06 * k, torso = .5 * k, skin = asset.skin ?? '#d9d2c8', dark = asset.legs ?? '#33363c';
+  const root = new THREE.Group(), spine = new THREE.Group(); g.add(root); root.add(spine);
+  const limb = (r, l, mat) => { const j = new THREE.Group(), m = mesh(new THREE.CapsuleGeometry(r, Math.max(.01, l - r), 6, 14), mat); m.position.y = -l / 2; j.add(m); return j; };
+  const chest = mesh(new THREE.CapsuleGeometry(.155 * k * b, torso - .2 * k, 8, 24), stripes(color, 2, 2)); chest.scale.z = 1.22; chest.position.y = torso / 2 + .02 * k; spine.add(chest);
+  const neck = new THREE.Group(); neck.position.y = torso + .07 * k; spine.add(neck);
+  const hr = .125 * k, head = mesh(new THREE.SphereGeometry(hr, 28, 20), stripes(color, 2, 1)); head.scale.y = 1.12; head.position.y = hr * .95; neck.add(head); face(head, hr);
+  const side = [-1, 1].map(s => {
+    const thigh = limb(.075 * k * b, thighL, material(dark)); thigh.position.set(0, 0, s * .1 * k * b); root.add(thigh);
+    const shin = limb(.056 * k * b, shinL, material(dark)); shin.position.y = -thighL; thigh.add(shin);
+    const shoe = mesh(new THREE.BoxGeometry(.25 * k, foot * 1.2, .095 * k), material('#1d1e21')); shoe.position.set(.055 * k, -shinL - foot * .4, 0); shin.add(shoe);
+    const arm = limb(.048 * k * b, .29 * k, material(color)); arm.position.set(0, torso - .04 * k, s * .225 * k * b); spine.add(arm);
+    const fore = limb(.04 * k * b, .26 * k, material(skin)); fore.position.y = -.29 * k; arm.add(fore);
+    const hand = mesh(new THREE.SphereGeometry(.05 * k, 12, 8), material(skin)); hand.position.y = -.29 * k; fore.add(hand);
+    return { s, thigh, shin, shoe, arm, fore };
+  });
+  const bones = [root, spine, neck, ...side.flatMap(j => [j.thigh, j.shin, j.shoe]), ...side.flatMap(j => [j.arm, j.fore])], leg = thighL + shinL + foot, Q = new THREE.Quaternion(), L = new THREE.Quaternion(), E = new THREE.Euler();
+  const reach = (th, kn) => thighL * Math.cos(rad(th)) + shinL * Math.cos(rad(th + kn)) + foot;
+  return { group: g, height: H, pose(p, m) {
+    // 속도에 맞춰 걷기에서 달리기로 자연스럽게 넘어간다. 앉거나 누운 자세에는 섞지 않는다.
+    const v = m.speed, free = p.hip === null ? 1 : 0, w = smooth(v / .7) * free, run = smooth((v - 2) / 2.2);
+    const th = [0, 1], kn = [0, 1], sh = [0, 1], el = [0, 1];
+    side.forEach((j, i) => {
+      const a = m.phase + i * Math.PI, sw = lerp(24, 47, run), lift = Math.max(0, Math.cos(a));
+      th[i] = p.thigh[i] + w * (Math.sin(a) * sw + run * 10);
+      kn[i] = p.knee[i] - w * (lerp(8, 18, run) + lift * lerp(42, 92, run));
+      const armFree = Math.abs(p.shoulder[i]) < 30 ? 1 : .15;
+      sh[i] = p.shoulder[i] - w * Math.sin(a) * lerp(22, 46, run) * armFree;
+      el[i] = Math.max(p.elbow[i], w * lerp(18, 88, run) * armFree);
+      if (m.air > 0) { th[i] = lerp(th[i], i ? 62 : 18, m.air); kn[i] = lerp(kn[i], i ? -80 : -55, m.air); sh[i] = lerp(sh[i], i ? 40 : 70, m.air); }
+      const breathe = Math.sin(m.t * 1.7 + (m.seed ?? 0)) * 1.2 * (1 - w);
+      j.thigh.rotation.set(rad(-j.s * p.spread * .35), 0, rad(th[i])); j.shin.rotation.z = rad(kn[i]);
+      j.shoe.rotation.z = rad(clamp(-(th[i] + kn[i]) * .8, -35, 35));
+      j.arm.rotation.set(rad(-j.s * p.spread), 0, rad(sh[i] + breathe)); j.fore.rotation.z = rad(el[i]);
+    });
+    const ground = Math.max(reach(th[0], kn[0]), reach(th[1], kn[1]));
+    const h = x => x === null ? ground : x * H;
+    root.position.y = m.lift + (Array.isArray(p.hip) ? lerp(h(p.hip[0]), h(p.hip[1]), p.hip[2]) : h(p.hip)) + (m.air ? 0 : w * run * Math.abs(Math.sin(m.phase)) * .05);
+    root.rotation.z = -rad(p.pitch); spine.rotation.z = -rad(p.lean + w * lerp(3, 13, run));
+    spine.rotation.y = w * Math.sin(m.phase) * rad(8);
+    neck.rotation.set(0, -m.look[0], m.look[1] - spine.rotation.z * .7 - rad(p.head));
+    // 실제 사람 동작: 관절마다 녹화된 회전으로 옮겨 간다(engine/motion.js)
+    for (const { w, f } of m.clips ?? []) {
+      bones.forEach((b, i) => { Q.fromArray(f, 3 + i * 4); if (i === 2) Q.multiply(L.setFromEuler(E.set(0, -m.look[0], m.look[1]))); b.quaternion.slerp(Q.normalize(), w); });
+      root.position.y = lerp(root.position.y, m.lift + f[1] * leg, w);
+    }
+  } };
+}
