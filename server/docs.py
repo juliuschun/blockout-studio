@@ -78,11 +78,19 @@ class Store:
         return {d: v for d, v in docs.items() if v[0] != v[1]}
 
     def follow(self, docs):
-        """지운 컷이나 씬을 쓰던 편집본에서 그 컷을 함께 뺀다. 되돌리기도 한 번에 된다."""
+        """지운 씬의 참고 사진과 지운 컷을 편집본에서 함께 뺀다. 되돌리기도 한 번에 된다."""
         ids = lambda s: check.shots_of(s).keys() if isinstance(s, dict) else set()
         try:
             gone = {(d.split('/')[1], i) for d, (old, new) in docs.items() if d.startswith('scene/') and old for i in ids(old) - ids(new)}
             old, new = docs.get('film') or [self.load('film')] * 2
+            removed = {d.split('/')[1] for d, (before, after) in docs.items()
+                       if d.startswith('scene/') and before and after is None}
+            frames = (new or {}).get('referenceFrames')
+            if removed and isinstance(frames, list):
+                kept = [f for f in frames if f.get('scene') not in removed]
+                if len(kept) != len(frames):
+                    new = dict(new, referenceFrames=kept)
+                    docs['film'] = [old, new]
             if not (old or {}).get('edit') or not (new or {}).get('edit'): return
             e = new['edit']; keep = lambda c: (c['scene'], c['shot']) not in gone; clips = [c for c in e['clips'] if keep(c)]
             lost = {c['id'] for c in old['edit']['clips']} - {c['id'] for c in clips}; over = [c for c in e.get('over') or [] if keep(c) and c['on'] not in lost]
@@ -230,7 +238,7 @@ def apply(doc, rest, kind, value, path):
         k = find(node, key, path)
         if isinstance(node, dict) and k not in node:
             if kind == 'remove': return
-            node[k] = [] if k in ('actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'details', 'looks', 'poses') else {}
+            node[k] = [] if k in ('actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'referenceFrames', 'details', 'looks', 'poses') else {}
         node = node[k]
     key = rest[-1]; k = None if key == '+' and isinstance(node, list) else find(node, key, path, append=kind == 'set')
     if kind == 'remove': node.pop(k, None) if isinstance(node, dict) else node.pop(k); return

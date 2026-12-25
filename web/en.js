@@ -1,6 +1,10 @@
 // 영어. 왼쪽은 코드에 적힌 한국어 그대로다. {0}, {1}은 그 자리에 들어갈 값. 코드의 한국어를 고치면 여기의 왼쪽도 함께 고친다(tests/lang.mjs가 빠진 말을 찾는다).
 /** 화면에 적힌 말. */
 export const EN = {
+  '생성 입력 JSON 저장': 'Save generation inputs as JSON',
+  '연결되지 않은 참고 자료: {0}': 'Missing reference inputs: {0}',
+  '개별 이미지 미선택: {0}': 'No individual image selected for: {0}',
+  '자동 선택으로 복원': 'Restore automatic reference selection',
   'AI 영상이 있는 곳은 AI 영상으로': 'Use AI video where there is one',
   'AI 영상이 없는 구간이라 블로킹': 'No AI video here, showing the blockout',
   'AI 영상을 읽지 못했습니다': 'Couldn\'t read the AI video',
@@ -1275,6 +1279,12 @@ export const NAMES = {
 };
 /** 서버가 보내는 오류와 알림. */
 export const MESSAGES = {
+  '연결되지 않은 참고 자료: {0}': 'Missing reference inputs: {0}',
+  'FFmpeg가 제때 끝나지 않았습니다': 'FFmpeg timed out',
+  '없는 씬입니다': 'No such scene',
+  '없는 인물 또는 소품입니다': 'No such character or object',
+  '참고 구간은 시작과 끝을 초로 적어 주세요': 'Enter the start and end of the reference interval in seconds',
+  'true 또는 false여야 합니다': 'Must be true or false',
   '영상을 놓을 씬이 없습니다': 'The scene for this video doesn\'t exist',
   '시작 시각이 씬의 길이를 벗어납니다': 'The start time is outside the scene',
   '영상으로 읽을 수 없는 파일입니다': 'This file can\'t be read as a video',

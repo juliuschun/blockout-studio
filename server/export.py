@@ -37,9 +37,20 @@ def frame(id, data):
 def finish(id):
     j = JOBS.pop(id, None)
     if not j: raise Refused('내보내기를 찾지 못했습니다')
-    j['p'].stdin.close(); err = j['p'].stderr.read().decode(errors='replace')
-    if j['p'].wait(120) or not j['n']: j['tmp'].unlink(missing_ok=True); raise Refused('영상을 만들지 못했습니다: ' + err[-300:])
-    j['tmp'].replace(j['out']); return j['out']
+    p = j['p']
+    try:
+        try:
+            _, err = p.communicate(timeout=120)
+        except sp.TimeoutExpired:
+            p.kill()
+            p.communicate()
+            raise Refused('FFmpeg가 제때 끝나지 않았습니다') from None
+        if p.returncode or not j['n']:
+            raise Refused('영상을 만들지 못했습니다: ' + err.decode(errors='replace')[-300:])
+        j['tmp'].replace(j['out'])
+        return j['out']
+    finally:
+        j['tmp'].unlink(missing_ok=True)
 
 def sweep(old=120):
     """화면이 사라져 프레임이 끊긴 내보내기를 치운다. 그대로 두면 FFmpeg와 쓰다 만 파일이 남는다."""
@@ -51,4 +62,7 @@ def clear(): sweep(-1)
 
 def drop(id):
     j = JOBS.pop(id, None)
-    if j: j['p'].kill(); j['p'].wait(); j['tmp'].unlink(missing_ok=True)
+    if j:
+        j['p'].kill()
+        j['p'].communicate()
+        j['tmp'].unlink(missing_ok=True)

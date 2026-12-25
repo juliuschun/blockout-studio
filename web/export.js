@@ -1,4 +1,5 @@
 // 프레임을 그려 서버의 FFmpeg로 보낸다. 화면 미리보기와 같은 film을 쓰므로 결과가 같다.
+import { inWindow } from './reference-plan.js';
 import { tr } from './lang.js';
 import { THREE, len, sub } from './engine/math.js';
 import { apply, describe } from './engine/camera.js';
@@ -81,6 +82,8 @@ export function suggest(film, shot) {
 }
 /** 컷 안에서 한 번이라도 화면에 들어오는지. */
 export function seen(film, shot, a) {
+  const directed = inWindow(S.film.referenceFrames, film.scene.id, a.asset, shot, a.show);
+  if (directed !== undefined) return directed;
   const v = new THREE.Vector3();
   const n = Math.min(24, Math.max(4, Math.ceil((shot.end - shot.start) / .6))); return Array.from({ length: n }, (_, i) => .05 + .9 * i / (n - 1)).some(u => { const t = shot.start + (shot.end - shot.start) * u; if (a.show && !a.show.some(([x, y]) => t >= x && t < y)) return false; apply(film.cam, film.camera(t), film.width / film.height); v.set(...film.target(a.id, t)).project(film.cam); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && v.z < 1; });
 }

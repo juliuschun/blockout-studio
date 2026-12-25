@@ -47,6 +47,25 @@
 
 확정한 컷은 손으로도 AI로도 바뀌지 않습니다. 여러 씬이 함께 쓰는 인물이나 세트를 AI가 고치려 하면, 바뀔 씬을 보여 주고 먼저 묻습니다.
 
+### AI 영상에 넣을 자료 확인하기
+
+`AI 영상`(G)에서 컷이나 구간을 선택합니다. 인물 사진은 얼굴을 맞추는 데 쓰고, 장면 사진은 의상과 조명처럼 시간에 따라 바뀌는 모습에 씁니다. `생성 입력 JSON 저장`을 누르면 현재 프롬프트, 구간, 모델 설정, 순서대로 정리한 이미지 경로를 업로드 없이 저장합니다. `견적 보기`를 누르면 번역이 필요한 글을 AI가 영문으로 옮길 수 있고, 선택한 자료를 힉스필드에 올립니다. 크레딧은 견적 확인 후 만들기를 눌러야 나갑니다.
+
+장면 사진을 자동으로 넣으려면 `refs`로 사진을 등록하고 스튜디오의 `edit` 도구로 `film/referenceFrames/entrance`에 다음처럼 값을 씁니다. `file`은 등록할 때 받은 경로로 바꿉니다.
+
+```json
+{
+  "scene": "chase",
+  "t": 1.5,
+  "file": "red/1234-abcd.png",
+  "note": "The runner enters the light",
+  "subject": "red",
+  "window": [1, 3]
+}
+```
+
+시각은 씬이 시작된 뒤 지난 초입니다. 1~3초를 고르면 1초 사진은 포함하고 3초 사진은 제외합니다. 위 사진은 클립의 0.5초에 해당합니다. `subject`와 `window`를 함께 쓰면 그 자산의 자동 선택 시간을 지정합니다. 일반 장면 사진은 둘 다 생략합니다. 직접 고른 그림을 초기화하려면 `자동 선택으로 복원`을 누릅니다. 첫·끝 화면은 `@Image` 번호에서 빠집니다.
+
 ## 바깥의 Claude Code, Codex와 함께 쓰기
 
 이 폴더에서 `claude`나 `codex`를 엽니다. 처음에 폴더를 신뢰하는지 물으면 허락하세요. 신뢰하지 않으면 도구가 붙지 않습니다(Codex는 `codex mcp list`에 studio가 보이면 된 것입니다). 스튜디오가 꺼져 있으면 스스로 켭니다.
@@ -77,7 +96,7 @@
 | 여러 작품이 함께 쓰는 인물, 소품, 세트 | `library/` |
 | 내보낸 영상과 자료 | `exports/작품/` |
 
-이 폴더는 git 저장소입니다. 가져온 소리·영상·참고 이미지, 내보낸 결과, 노트는 `.gitignore`로 빠져 있어 git만으로는 백업되지 않습니다.
+이 폴더는 git 저장소입니다. 가져온 소리·영상·참고 이미지, 내보낸 결과, 노트는 `.gitignore`로 빠져 있어 git만으로는 백업되지 않습니다. 작품과 보관함 JSON에는 대사·프롬프트·참고 사진 설명·파일명이 남을 수 있으니 공개하기 전에 변경 내용을 확인하세요.
 
 ## 고쳐 쓰기
 
@@ -103,6 +122,7 @@
 | 디테일 기록(블로킹 대신 글로 적는 손, 자세, 소품) | `web/details.js`. 씬의 `details` |
 | 타임라인의 AI 영상(재생, 띠 그림, 내보내기) | `web/reel.js`. 들이기와 타임라인용 사본은 `server/takes.py`의 `bring`, `view` |
 | AI 영상(견적, 만들기, 받기, 비교) | `web/takes.js`, `server/takes.py`. 모델 목록은 두 파일에 함께 적는다. 시험은 `tests/fake_higgsfield.py`로 해서 크레딧이 들지 않는다. 카메라 값을 글로 바꾸는 곳은 `web/engine/camera.js`의 `optics`, `beats` |
+| 구간별 참고 사진과 이미지 번호 검사 | `web/reference-plan.js`, `server/check.py`의 `reference_frames`, `server/takes.py`의 `reference_images` |
 | 참고 이미지 칸, 이름표, `@Image1` 같은 문법 | `web/refs.js`. 칸 이름은 `server/check.py`의 `SLOTS`와 함께 |
 | 운동선수 몸과 공 | `web/engine/athlete.js`, `web/engine/ball.js`. 배우의 `joints`, `ball`. 견본은 `films/sunset-court` |
 | 하늘을 나는 인물, 구름·바위·물, 순간 효과 | `web/engine/flyer.js`(몸과 자세), `web/engine/flight.js`(나는 길 `course`, `fly`), `web/engine/sky.js`(무대와 `fx`). |
@@ -127,7 +147,18 @@
 | 다른 AI 붙이기 | `server/editors.py`에 클래스 하나 추가 |
 | 화면 색과 배치 | `web/style.css` |
 
-모델 지정: `STUDIO_CLAUDE_MODEL`, `STUDIO_CODEX_MODEL`. 시험: `python3 -m unittest discover tests`, `node tests/commands.mjs`, `node tests/lang.mjs`(영어가 빠진 말 찾기).
+모델은 `STUDIO_CLAUDE_MODEL`, `STUDIO_CODEX_MODEL`로 지정합니다.
+
+### 검사하기
+
+FFmpeg와 Node.js가 필요합니다. Node.js 22.22에서 시험했습니다. `./tests/check.sh`는 파이썬 단위 시험과 명령어·영문 번역·참고 사진 검사를 실행합니다. 영상 견적과 생성 시험에는 가짜 힉스필드 CLI를 씁니다.
+
+```bash
+./tests/check.sh
+python3 tests/selftest.py
+```
+
+두 번째 명령은 선택 사항입니다. 임시 폴더에서 견본 단편을 Chrome으로 그려 `exports/selftest.mp4`에 저장합니다. Chrome의 위치가 다르면 `CHROME`에 실행 파일 경로를 지정합니다.
 
 ## 알아 둘 점
 

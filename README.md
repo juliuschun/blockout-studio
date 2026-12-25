@@ -109,6 +109,25 @@ A running studio reloads itself. Your own films are separate folders under `film
 
 ![The edit timeline](docs/edit.jpg)
 
+### Review the inputs for an AI video
+
+Press **G**, select a shot or range, then review the numbered images and the full prompt. Use **Save generation inputs as JSON** to check the current prompt, timing, model settings and ordered file references locally. The file contains paths and text. Keep the images separately. Requesting a price can translate missing text and uploads the selected media through the Higgsfield CLI. Generating the video requires a separate confirmation.
+
+Add timed stills to `film.referenceFrames` through the Studio edit tool. For example, after registering a picture with `refs`, set `film/referenceFrames/entrance` to the object below. Replace the example filename with the one returned by Studio.
+
+```json
+{
+  "scene": "chase",
+  "t": 1.5,
+  "file": "red/1234-abcd.png",
+  "note": "The runner enters the light",
+  "subject": "red",
+  "window": [1, 3]
+}
+```
+
+Times are seconds from the start of the scene. A selection from 1 to 3 seconds includes a still at 1 second and excludes one at 3 seconds. The example appears at 0.5 seconds in the clip. Omit both `subject` and `window` for a general still. Together they limit automatic matching for that asset in this scene. **Restore automatic reference selection** clears manual choices for the range. Start and end frames have their own roles and do not receive `@Image` numbers.
+
 ### From Claude Code or Codex
 
 Open `claude` or `codex` in this folder and trust the folder when asked. It connects to the studio and sees what you clicked, the range you selected and your notes. Then ask for things like "make this more hesitant", "handle the open notes" or "turn scene 2 into night". Changes appear in the open page and can be undone there.
@@ -117,7 +136,7 @@ Open `claude` or `codex` in this folder and trust the folder when asked. It conn
 
 - The server accepts connections from your own computer only.
 - When you send something to the AI, your words, the values for that moment and one picture go to Claude or Codex under your own account. If the AI asks for more, the whole scene is sent.
-- Films, imported media, notes and exports stay in this folder. `.gitignore` leaves imported media, reference images, notes and exports out of git, so git alone is not a full backup of your work.
+- Git excludes imported media, reference images, notes and exports. Back up those files separately. Film and library JSON can contain prompts, dialogue, notes on stills and filenames. Review changes before publishing them.
 
 ## Where things are
 
@@ -134,10 +153,11 @@ Open `claude` or `codex` in this folder and trust the folder when asked. It conn
 Edits to `web/` reload the page and edits to `server/` restart the server. Code comments are in Korean, and a file-by-file table is in [README.ko.md](README.ko.md#고쳐-쓰기).
 
 ```bash
-python3 -m unittest discover tests
-node tests/commands.mjs   # only the tests need Node
-node tests/lang.mjs       # finds text without an English version
+./tests/check.sh          # Python tests and all Node checks
+python3 tests/selftest.py # optional Chrome rendering and MP4 export
 ```
+
+The full test suite requires FFmpeg and Node.js (tested with Node.js 22.22). The tests use a fake Higgsfield CLI. Set `CHROME` to the executable path if Chrome is installed elsewhere. The optional rendering test uses a temporary copy of the short sample and writes `exports/selftest.mp4`.
 
 To choose a model, set `STUDIO_CLAUDE_MODEL` or `STUDIO_CODEX_MODEL` before starting.
 

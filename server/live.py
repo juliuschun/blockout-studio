@@ -155,7 +155,7 @@ class Tools:
             return dict(of=path, name=d.get('name'), kind=k, tag=d.get('tag') or d['id'], base=one(d), **({'looks': [dict(id=l['id'], name=l.get('name'), **one(l)) for l in d['looks']]} if d.get('looks') else {}), **({'그_밖의_이미지': len(d['refs'])} if d.get('refs') else {}))
         if do == 'list' and not of:
             ids = [s for q in w['film']['sequences'] for s in q['scenes']]; used = {f"set/{w['scenes'][s].get('set')}" for s in ids if w['scenes'][s].get('set') != 'empty'} | {f"asset/{x['asset']}" for s in ids for x in w['scenes'][s].get('actors') or [] if x.get('asset')}
-            return dict(text=j(dict(이_작품에_나오는_것=[card(p, w[p.split('/')[0] + 's'][p.split('/')[1]]) for p in sorted(used)])))
+            return dict(text=j(dict(장면별_참고_사진=w['film'].get('referenceFrames', []), 이_작품에_나오는_것=[card(p, w[p.split('/')[0] + 's'][p.split('/')[1]]) for p in sorted(used)])))
         kind, _, id = of.partition('/'); d = w.get(kind + 's', {}).get(id) if kind in ('asset', 'set') else None
         if not d: raise Refused('of는 asset/<id> 또는 set/<id> 입니다. list로 확인하세요')
         if do == 'list': return dict(text=j(card(of, d)))

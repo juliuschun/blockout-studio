@@ -1,5 +1,13 @@
 .DS_Store
 __pycache__/
+.venv/
+.env
+.env.*
+!.env.example
+*.log
+node_modules/
+_dev/
+
 exports/
 models/
 .studio/
@@ -12,6 +20,8 @@ films/*/notes.json
 films/*/sound/
 # 직접 만든 견본 소리는 예외
 !films/sunset-court/sound/
+films/sunset-court/sound/*
+!films/sunset-court/sound/court.json
 films/*/ref/
 films/*/ai/
 library/refs/

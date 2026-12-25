@@ -25,7 +25,7 @@ function applyOps(ops) {
     out[doc] ??= clone(getDoc(doc) ?? null);
     if (!rest.length) { out[doc] = op.op === 'remove' ? null : clone(op.value); continue; }
     let node = out[doc]; const at = (o, k) => Array.isArray(o) ? (o.findIndex(x => x?.id === k) + 1 || (/^\d+$/.test(k) && +k < o.length ? +k + 1 : 0)) - 1 : k;
-    for (const k of rest.slice(0, -1)) { const i = at(node, k); if (!Array.isArray(node) && node[i] === undefined) node[i] = ['actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'looks'].includes(i) ? [] : {}; node = node[i]; }
+    for (const k of rest.slice(0, -1)) { const i = at(node, k); if (!Array.isArray(node) && node[i] === undefined) node[i] = ['actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'referenceFrames', 'looks'].includes(i) ? [] : {}; node = node[i]; }
     const k = rest.at(-1), i = at(node, k);
     if (op.op === 'remove') Array.isArray(node) ? node.splice(i, 1) : delete node[i];
     else if (Array.isArray(node) && (i === -1 || k === '+')) node.push(clone(op.value)); else node[i] = clone(op.value);

@@ -1,18 +1,20 @@
 """python3 tests/selftest.py [--ai]   원본을 건드리지 않게 임시 사본에서 화면 없는 Chrome으로 물리·그리기·내보내기를 잰다. --ai면 로그인된 AI에게 실제로 고치게 한다. 화면 안의 채팅으로 한 번, 바깥의 claude·codex가 도구로 한 번(사용량이 든다)."""
 import json, os, shutil, socket, subprocess as sp, sys, tempfile, time, urllib.request
 from pathlib import Path
-R = Path(__file__).resolve().parent.parent; os.environ['PATH'] += f':/opt/homebrew/bin:/usr/local/bin:{Path.home()}/.local/bin'
+from fixtures import ROOT as R, copy_studio
+os.environ['PATH'] += f':/opt/homebrew/bin:/usr/local/bin:{Path.home()}/.local/bin'
 with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
 def call(path, body=None):
     r = urllib.request.Request(f'http://127.0.0.1:{port}{path}', None if body is None else json.dumps(body).encode(), {'X-Studio': '1', 'Content-Type': 'application/json'}); return json.load(urllib.request.urlopen(r, timeout=30))
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) if sys.version_info >= (3, 10) else tempfile.TemporaryDirectory() as t:
-    c = Path(t)/'studio'; shutil.copytree(R, c, ignore=shutil.ignore_patterns('exports', '.history', '.bake', 'notes*', 'models', '__pycache__', '.studio'))
-    if (R/'films/sample/notes.json').exists(): (c/'films/sample/notes.json').unlink(missing_ok=True)
+    c = Path(t)/'studio'
+    copy_studio(c)
     srv = sp.Popen([sys.executable, '-m', 'server.app', '--no-open', '--no-page', '--port', str(port)], cwd=c, stdout=sp.DEVNULL); chrome = None; out = {}
     try:
         for _ in range(60):
             try: state = call('/api/state'); break
             except OSError: time.sleep(.1)
+        else: raise RuntimeError('시험용 서버를 열지 못했습니다')
         exe = os.environ.get('CHROME') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
         if Path(exe).exists():
             chrome = sp.Popen([exe, '--headless=new', f'--user-data-dir={t}/profile', '--no-first-run', '--no-default-browser-check', '--window-size=1440,860', *os.environ.get('CHROME_ARGS', '').split(), f'http://127.0.0.1:{port}/#selftest'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
@@ -48,3 +50,4 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) if sys.version_info
         for p in (chrome, srv):
             if p: p.terminate(); p.wait()
 print(json.dumps(out, ensure_ascii=False, indent=1))
+if 'error' in out or not out.get('file'): sys.exit(1)

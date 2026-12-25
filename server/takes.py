@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 from . import editors, media
+from .check import IMAGE
 from .docs import LOCK, ROOT, Refused, read, write
 from .voice import tool
 
@@ -98,6 +99,37 @@ def upload(path, fresh=False):
     with LOCK: have = read(book, {}); have[key] = id; write(book, dict(list(have.items())[-500:]))
     return id
 
+def reference_images(raw, prompt, video, allow_mixed):
+    """업로드 전에 파일과 @Image·@Video 번호를 확인한다. 첫·끝 화면에는 번호가 없다."""
+    if not isinstance(raw, list): raise Refused('등록한 이미지 목록이어야 합니다')
+    if len(raw) > MAX_IMAGES: raise Refused(f'이미지는 {MAX_IMAGES}장까지입니다')
+    base = (ROOT/'library/refs').resolve()
+    images, paths = [], []
+    for item in raw:
+        file = item.get('file') if isinstance(item, dict) else None
+        if not isinstance(file, str) or not IMAGE.fullmatch(file): raise Refused('참고 이미지를 찾지 못했습니다')
+        path = (base/file).resolve()
+        if base not in path.parents or not path.is_file(): raise Refused('참고 이미지를 찾지 못했습니다')
+        role = item.get('role', 'ref')
+        if role not in ('ref', 'start', 'end'): raise Refused('등록한 이미지 목록이어야 합니다')
+        image = dict(file=file, role=role, note=str(item.get('note') or '')[:200])
+        if item.get('key'): image['key'] = str(item['key'])[:200]
+        at = number(item.get('at'))
+        if at is not None: image['at'] = at
+        images.append(image)
+        paths.append(path)
+    roles = [i['role'] for i in images]
+    if any(roles.count(r) > 1 for r in ('start', 'end')): raise Refused('첫 화면과 끝 화면은 한 장씩입니다')
+    count = roles.count('ref')
+    mixed = 0 < count < len(images)
+    if mixed and not allow_mixed: raise Refused('이 모델은 첫·끝 화면과 참고 그림을 함께 받지 못합니다')
+    allowed = {f'@Image{i+1}' for i in range(count)}
+    if video: allowed.add('@Video1')
+    links = dict.fromkeys(re.findall(r'@(?:Image|Video)[0-9]+\b', prompt, re.ASCII))
+    broken = [k for k in links if k not in allowed]
+    if broken: raise Refused('연결되지 않은 참고 자료: ' + ', '.join(broken))
+    return images, paths, mixed
+
 class Takes:
     def __init__(self, store):
         self.store, self.dir = store, store.dir/'ai'; self.file = self.dir/'takes.json'; self.quotes, self.watching = {}, False
@@ -158,13 +190,8 @@ class Takes:
         if not 3 <= sec <= M['long']: raise Refused(f"영상 길이는 3초에서 {M['long']}초까지입니다")
         if (d.get('video') or d.get('reuse')) and not M['video']: raise Refused('이 모델은 블로킹 영상을 받지 못합니다')
         if prompt[0] in '@-': prompt = 'Reference ' + prompt.lstrip('-')   # CLI가 @나 -로 시작하는 글을 파일이나 옵션으로 읽는다
-        images = [dict(file=str(i['file']), role=i.get('role') if i.get('role') in ('start', 'end') else 'ref', note=str(i.get('note') or '')[:200], **({'key': str(i['key'])[:200]} if i.get('key') else {}), **({'at': number(i['at'])} if number(i.get('at')) is not None else {})) for i in d.get('images') or []]
-        if len(images) > MAX_IMAGES: raise Refused(f'이미지는 {MAX_IMAGES}장까지입니다')
-        if any(sum(i['role'] == r for i in images) > 1 for r in ('start', 'end')): raise Refused('첫 화면과 끝 화면은 한 장씩입니다')
-        mixed = len({i['role'] == 'ref' for i in images}) > 1   # 4.5는 섞어 주면 견적은 내고도 제출할 때 거절한다
-        if mixed and not M['video']: raise Refused('이 모델은 첫·끝 화면과 참고 그림을 함께 받지 못합니다')
-        base = (ROOT/'library/refs').resolve(); paths = [(base/i['file']).resolve() for i in images]
-        if any(base not in p.parents or not p.is_file() for p in paths): raise Refused('참고 이미지를 찾지 못했습니다')
+        images, paths, mixed = reference_images(d.get('images', []), prompt,
+                                               d.get('video') or d.get('reuse'), M['video'])
         id = uuid.uuid4().hex[:10]; self.sweep(); clip = None
         if d.get('video'):
             src = (ROOT/'exports'/self.store.film/'ai'/str(d['video'])).resolve()
@@ -186,7 +213,15 @@ class Takes:
         try: credits = price(a)
         except Refused: a = args(True); credits = price(a)   # 전에 올린 것이 힉스필드에서 지워졌을 수 있다
         parent = d.get('parent') if ID.match(str(d.get('parent') or '')) else None
-        take = dict(id=id, scene=str(d.get('scene') or '')[:60], shots=[str(s)[:60] for s in d.get('shots') or []][:40], **{'from': float(d.get('from') or 0), 'to': float(d.get('to') or 0)}, body=str(d.get('body') or prompt)[:LIMIT], prompt=prompt, resolution=size, seconds=sec, images=images, video=bool(clip), wish=str(d.get('wish') or '')[:1000], parent=parent, credits=credits, model=model, set={k: v for k, v in (d.get('set') or {}).items() if k in ('model', 'optics', 'finish') and isinstance(v, (str, bool))})
+        settings = {k: v for k, v in (d.get('set') or {}).items()
+                    if k in ('model', 'optics', 'finish', 'details', 'story') and isinstance(v, (str, bool))}
+        take = dict(id=id, scene=str(d.get('scene') or '')[:60],
+                    shots=[str(s)[:60] for s in d.get('shots') or []][:40],
+                    **{'from': float(d.get('from') or 0), 'to': float(d.get('to') or 0)},
+                    body=str(d.get('body') or prompt)[:LIMIT], prompt=prompt,
+                    resolution=size, seconds=sec, images=images, video=bool(clip),
+                    wish=str(d.get('wish') or '')[:1000], parent=parent,
+                    credits=credits, model=model, set=settings)
         self.quotes[id].update(args=a, credits=credits, take=take)
         def other(o):   # 다른 모델과 화질의 값도 함께 묻는다. 견적만이라 크레딧은 들지 않는다
             try: return dict(model=o[0], size=o[1], credits=price(args(model=o[0], size=o[1])))

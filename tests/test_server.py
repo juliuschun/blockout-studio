@@ -1,7 +1,8 @@
 """python3 -m unittest discover tests   (가짜 claude·codex로 시험한다. 실제 계정은 쓰지 않는다.)"""
 import http.client, json, os, shutil, socket, stat, subprocess as sp, sys, tempfile, time, unittest
 from pathlib import Path
-ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
+from fixtures import ROOT, copy_sample, copy_studio
+sys.path.insert(0, str(ROOT))
 from server import check, context, editors, media, takes
 from server.docs import Refused, Store
 from server.jobs import Notes
@@ -18,9 +19,11 @@ def edit(*ops): return dict(kind='edit', reply='바꿨습니다', ops=[dict(op=o
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.t = Path(tempfile.mkdtemp()); shutil.copytree(ROOT/'library', self.t/'library'); shutil.copytree(ROOT/'films/sample', self.t/'films/sample', ignore=shutil.ignore_patterns('.history', '.bake', 'notes*')); self.s = Store('sample', self.t)
+        self.t = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.t)
+        copy_sample(self.t)
+        self.s = Store('sample', self.t)
         w = self.s.all(); self.assertEqual(check.world(w, ['film', *(f'scene/{k}' for k in w['scenes']), *(f'set/{k}' for k in w['sets']), *(f'asset/{k}' for k in w['assets'])]), [])
-    def tearDown(self): shutil.rmtree(self.t)
     def cam(self, i='s3'): return next(s for s in self.s.load('scene/chase')['shots'] if s['id'] == i)['camera']
 
 class Documents(Base):
@@ -138,8 +141,20 @@ esac'''); (self.t/'install.sh').write_text(f'#!/bin/sh\ncp {self.cli} {self.t}/c
 class Exporting(unittest.TestCase):
     def test_lost_page(self):
         """화면이 사라지면 FFmpeg와 쓰다 만 파일을 치운다."""
-        from server import export; t = Path(tempfile.mkdtemp()); id = export.start(t, dict(file=['a.mp4'], w=16, h=16, width=16, height=16, fps=24)); j = export.JOBS[id]; export.frame(id, bytes(16 * 16 * 4)); export.sweep(); self.assertIn(id, export.JOBS)
-        j['seen'] -= 500; export.sweep(); self.assertEqual((export.JOBS, list(t.iterdir())), ({}, [])); self.assertIsNotNone(j['p'].poll()); self.assertRaises(Refused, export.frame, id, b''); shutil.rmtree(t)
+        from server import export
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            id = export.start(t, dict(file=['a.mp4'], w=16, h=16, width=16, height=16, fps=24))
+            job = export.JOBS[id]
+            export.frame(id, bytes(16 * 16 * 4))
+            export.sweep()
+            self.assertIn(id, export.JOBS)
+            job['seen'] -= 500
+            export.sweep()
+            self.assertEqual((export.JOBS, list(t.iterdir())), ({}, []))
+            self.assertIsNotNone(job['p'].poll())
+            self.assertTrue(job['p'].stdin.closed and job['p'].stderr.closed)
+            self.assertRaises(Refused, export.frame, id, b'')
 
 class Motions(Base):
     def test_bvh(self):
@@ -182,6 +197,8 @@ class Poses(Base):
         P = 'scene/chase/actors/red'; self.s.commit([dict(op='set', path=P + '/mouth', value=[[0, 0], [.2, .8], [.4, 0]]), dict(op='set', path=P + '/face', value=[[0, -20, 10], [2, 30, 0]])], 'a')
         for k, v in (('mouth', [[0, 2]]), ('mouth', [[0, 0], [0, 1]]), ('mouth', []), ('mouth', [[0, 0, 0]]), ('mouth', 'x'), ('face', [[0, 0]]), ('face', [[0, 120, 0]]), ('face', [['a', 0, 0]])):
             with self.subTest((k, v)), self.assertRaises(Refused): self.s.commit([dict(op='set', path=f'{P}/{k}', value=v)], 'b')
+        self.s.commit([dict(op='set', path=P + '/snout', value=True)], 'scene snout')
+        with self.assertRaises(Refused): self.s.commit([dict(op='set', path=P + '/snout', value='yes')], 'invalid')
         self.s.commit([dict(op='set', path='asset/red/snout', value=True)], 'c')
         with self.assertRaises(Refused): self.s.commit([dict(op='set', path='asset/red/snout', value='yes')], 'd')
 
@@ -199,7 +216,32 @@ class Takes(Base):
             time.sleep(.05)
         self.fail('끝나지 않았습니다')
     def calls(self, *head): return [c for c in map(json.loads, (self.d/'log').read_text().splitlines()) if c[:len(head)] == list(head)]
-    def ask(self, **kw): return self.k.quote({**dict(prompt='@Video1 a "dog"; $(x)', resolution='720p', seconds=5, video='c.mp4', images=[dict(file='takes/a.png', role='ref', at=1.5)], scene='chase', shots=['s1'], **{'from': 0, 'to': 5}), **kw})
+    def ask(self, **kw):
+        data = dict(resolution='720p', seconds=5, video='c.mp4',
+                    images=[dict(file='takes/a.png', role='ref', at=1.5)],
+                    scene='chase', shots=['s1'], **{'from': 0, 'to': 5})
+        data.update(kw)
+        data.setdefault('prompt', '@Video1 a "dog"; $(x)' if data['video'] or data.get('reuse') else 'a dog')
+        return self.k.quote(data)
+
+    def test_broken_references_stop_before_upload(self):
+        for bad in (dict(prompt='@Video1', video=None), dict(prompt='@Video2'),
+                    dict(prompt='@Image2'), dict(prompt='@Image01'), dict(prompt='@Image0'),
+                    dict(prompt='@Image1', images=[dict(file='takes/a.png', role='start')]),
+                    dict(images=[None]), dict(images=[{}]), dict(images=[dict(file='takes/missing.png')]),
+                    dict(images=[dict(file='takes/a.png', role='other')])):
+            with self.subTest(bad), self.assertRaises(Refused):
+                self.ask(**bad)
+        self.assertFalse((self.d/'log').exists())
+        self.assertTrue((self.t/'exports/sample/ai/c.mp4').exists())
+        self.assertFalse(self.k.quotes)
+
+    def test_reference_settings_round_trip(self):
+        q = self.ask(prompt='@Image1 and @Video1', set=dict(story=False, details=True, optics=False, ignored=True))
+        take = self.k.quotes[q['id']]['take']
+        self.assertEqual(take['set'], dict(story=False, details=True, optics=False))
+        self.assertEqual(take['images'][0]['at'], 1.5)
+
     def test_quote_make_and_receive(self):
         q = self.ask(); self.assertEqual((q['credits'], q['account']['credits']), (15, 100.5)); self.assertEqual((self.k.all(), self.calls('generate', 'create')), ([], []))
         a = self.calls('generate', 'cost')[0]; self.assertEqual(a[a.index('--mode') + 1], 'reference-to-video'); self.assertEqual(a[-2:], ['--prompt', 'Reference @Video1 a "dog"; $(x)']); self.assertLess(a.index('--video-references'), a.index('--image-references'))
@@ -333,6 +375,50 @@ class Sound(Base):
         self.s.commit([dict(op='set', path='film/lines/l1', value=dict(t=2, end=3, who='레드', text='가자'))], 'x'); self.assertIn('lines', context.cuts(self.s.all()))
         with self.assertRaises(Refused): media.find(self.s, '../film.json')
         self.assertIn('읽을 수 없는', self.bring(*self.BEEP, name='y.wav') and self.broken())
+    def broken(self):
+        p = self.t/'z.mp3'; p.write_text('#EXTM3U\nhttp://example.com/a'); id = media.start(self.s, p, 'z.mp3')
+        while not media.JOBS[id]['done']: time.sleep(.05)
+        return media.JOBS[id]['error']
+
+class References(Base):
+    frame = dict(id='still', scene='chase', file='red/1.png', t=1.5)
+
+    def save_frames(self, *frames):
+        self.s.commit([dict(op='set', path='film/referenceFrames', value=list(frames))], 'still')
+
+    def test_timed_stills(self):
+        self.save_frames(self.frame, dict(self.frame, id='second', subject='red', window=[0, 2]))
+        for bad in (dict(scene='missing'), dict(file='../escape.png'), dict(t=-1), dict(t=None),
+                    dict(t=True), dict(t=float('inf')), dict(note='x' * 201), dict(subject='red'),
+                    dict(window=[0, 2]), dict(subject='missing', window=[1, 2]),
+                    *(dict(subject='red', window=w) for w in ([1], [1, 1], [3, 1], [-1, 1], [0, True]))):
+            with self.subTest(bad), self.assertRaises(Refused):
+                self.save_frames(dict(self.frame, **bad))
+        with self.assertRaises(Refused):
+            self.save_frames(self.frame, self.frame)
+
+    def test_first_frame_by_id(self):
+        self.s.commit([dict(op='set', path='film/referenceFrames/still',
+                            value=dict(scene='chase', file='red/1.png', t=1.5))], '첫 사진')
+        self.assertEqual(self.s.load('film')['referenceFrames'], [self.frame])
+        self.s.commit([dict(op='remove', path='film/referenceFrames/still')], '사진 빼기')
+        self.assertEqual(self.s.load('film')['referenceFrames'], [])
+
+    def test_removed_scene_and_undo(self):
+        other = dict(self.frame, id='other', scene='crash')
+        self.save_frames(self.frame, other)
+        self.s.commit([dict(op='remove', path='scene/chase'),
+                       dict(op='set', path='film/sequences/q1/scenes', value=['crash'])], '씬 지우기')
+        self.assertEqual(self.s.load('film')['referenceFrames'], [other])
+        self.s.step(True)
+        self.assertEqual(self.s.load('film')['referenceFrames'], [self.frame, other])
+
+    def test_referenced_asset_must_exist(self):
+        self.s.commit([dict(op='set', path='asset/guest', value=self.s.load('asset/red'))], '새 인물')
+        self.save_frames(dict(self.frame, subject='guest', window=[0, 2]))
+        with self.assertRaisesRegex(Refused, 'referenceFrames/still/subject'):
+            self.s.commit([dict(op='remove', path='asset/guest')], '인물 지우기')
+
     def test_reference_images(self):
         ok = 'red/1700000000000-ab12.png'; put = lambda p, v: self.s.commit([dict(op='set', path=p, value=v)], 'x')
         put('asset/red/images/face', ok); put('asset/red/looks/wet', dict(name='젖은 옷', images=dict(outfit=ok))); put('scene/chase/actors/red/wear', 'wet'); put('asset/red/tag', 'hero')
@@ -340,10 +426,6 @@ class Sound(Base):
             with self.assertRaises(Refused): put(p, v)
         with self.assertRaises(Refused): self.s.commit([dict(op='remove', path='asset/red/looks/wet')], 'x')
         with self.assertRaises(Refused): media.image('red', b'<svg>')
-    def broken(self):
-        p = self.t/'z.mp3'; p.write_text('#EXTM3U\nhttp://example.com/a'); id = media.start(self.s, p, 'z.mp3')
-        while not media.JOBS[id]['done']: time.sleep(.05)
-        return media.JOBS[id]['error']
 
 class Editors(Base):
     def setUp(self):
@@ -391,7 +473,8 @@ class Bridge(unittest.TestCase):
     """진짜 서버와 MCP 연결. 화면은 열지 않는다."""
     @classmethod
     def setUpClass(c):
-        c.t = Path(tempfile.mkdtemp()); skip = shutil.ignore_patterns('exports', '.history', '.bake', 'notes*', 'models', '__pycache__', '.studio', '_moved*', '.git'); shutil.copytree(ROOT, c.t/'s', ignore=lambda d, names: {n for n in names if n != 'sample'} if Path(d) == ROOT/'films' else skip(d, names))
+        c.t = Path(tempfile.mkdtemp())
+        copy_studio(c.t/'s')
         with socket.socket() as s: s.bind(('127.0.0.1', 0)); c.port = s.getsockname()[1]
         c.srv = sp.Popen([sys.executable, '-m', 'server.app', '--no-open', '--no-page', '--port', str(c.port)], cwd=c.t/'s', stdout=sp.DEVNULL)
         for _ in range(100):
@@ -407,7 +490,14 @@ class Bridge(unittest.TestCase):
         c.n += 1; c.mcp.stdin.write(json.dumps(dict(jsonrpc='2.0', id=c.n, method=method, params=p)).encode() + b'\n'); c.mcp.stdin.flush(); r = json.loads(c.mcp.stdout.readline()); assert r['id'] == c.n; return r['result']
     def tool(self, name, **a): r = self.rpc('tools/call', name=name, arguments=a); return r.get('isError', False), r['content'][0]['text']
     def web(self, method, path, body=None, **h):
-        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5); c.request(method, path, body, {k.replace('_', '-'): v for k, v in h.items()}); r = c.getresponse(); s = r.status; c.close(); return s
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5)
+        try:
+            c.request(method, path, body, {k.replace('_', '-'): v for k, v in h.items()})
+            with c.getresponse() as response:
+                response.read()
+                return response.status
+        finally:
+            c.close()
     def test_language(self):
         page = lambda **h: self.text('GET', '/', **h); self.assertNotIn('data-lang="en"', page())   # 언어를 안 밝힌 손님은 정하지 않는다
         for lang in ('en', 'ko'): self.assertEqual(self.web('POST', '/api/lang', json.dumps(dict(lang=lang)), X_Studio='1', Content_Type='application/json'), 200); self.assertIn(f'data-lang="{lang}"', page())
@@ -416,6 +506,7 @@ class Bridge(unittest.TestCase):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5); c.request(method, path, None, {k.replace('_', '-'): v for k, v in h.items()}); s = c.getresponse().read().decode(); c.close(); return s
     def test_tools(self):
         self.assertEqual([t['name'] for t in self.rpc('tools/list')['tools']], ['look', 'guide', 'library', 'edit', 'films', 'media', 'video', 'refs', 'model', 'undo', 'go', 'notes'])
+        self.assertEqual(json.loads(self.tool('refs', do='list')[1])['장면별_참고_사진'], [])
         bad, t = self.tool('look'); self.assertFalse(bad); self.assertIn('"red"', t); self.assertTrue(self.tool('guide')[1].startswith('주소'))
         path = 'scene/chase/shots/s3/camera/keys/0/elevation'; self.assertFalse(self.tool('edit', label='위로', ops=[dict(op='set', path=path, value='33')])[0]); f = self.t/'s/films/sample'; self.assertIn('"elevation": 33', (f/'scenes/chase.json').read_text()); self.assertEqual(json.loads((f/'.history/000001.json').read_text())['by'], 'Codex')
         self.assertIn('위로', self.tool('undo')[1]); self.assertNotIn('"elevation": 33', (f/'scenes/chase.json').read_text())

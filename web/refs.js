@@ -1,6 +1,7 @@
 // 영상 모델에 줄 참고 이미지와 이름표. 화면, 내보내기, 바깥의 AI(server/live.py의 refs)가 같은 칸을 쓴다.
 // asset·set 문서: tag(프롬프트에서 @로 부를 이름. 없으면 id), look(영문 겉모습), images { 칸: 파일 }, element(힉스필드에 등록한 이름),
 //                looks [{ id, name, look, images, element }] 다른 옷이나 상태.  씬의 배우 wear, 씬의 setWear가 그중 하나를 고른다.
+import { MAX, selectPictures } from './reference-plan.js';
 import { called, tr } from './lang.js';
 import { A, guard, h, save } from './app.js';
 import { S, call } from './store.js';
@@ -13,7 +14,7 @@ export const SLOTS = { person: { face: tr('얼굴'), front: tr('앞'), side: tr(
 const ROLE = { face: 'the face', front: 'the front view', side: 'the side view', back: 'the back view', outfit: 'the outfit', main: 'the main view', angle: 'another angle', wide: 'the wide view', day: 'the daytime look', night: 'the night look', etc: 'an extra reference' };
 /** 프롬프트에서 참고 자료를 부르는 문법. 2026-12-24 확인: kling.ai 안내서는 올린 순서대로 @Image1, @Video1. 힉스필드 Elements는 등록한 이름 앞에 @. 바뀌면 여기만 고친다. */
 export const CALL = { image: n => `@Image${n}`, video: n => `@Video${n}`, element: id => `@${id}` };
-export const MAX = 10; // Kling 4.0, 4.5 모두 이미지 10장까지
+export { MAX };
 
 export const tagOf = d => d.tag ?? d.id, kindOf = d => d.kind ?? 'set';
 const lookOf = (d, wear) => d.looks?.find(l => l.id === wear) ?? null;
@@ -32,14 +33,30 @@ function pictures(d, w, path, film) {
   return [...slots.map(s => ({ key: `${path}/${w.id}/${s}`, slot: s, label: names[s], file: w.images[s] })), ...(d.refs ?? []).map((f, i) => ({ key: `${path}/etc/${i}`, slot: 'etc', label: tr('그 밖'), file: f }))];
 }
 /** 실제로 넣을 이미지. 직접 고른 것이 없으면 보이는 것마다 한 장씩 돌아가며 채운다. */
-export function chosen(list, shot, byImage) {
-  const all = list.flatMap(x => (!byImage && S.film.callBy === 'element' && x.w.element ? [] : x.pics).map(p => ({ ...p, x }))); if (shot.refs) return shot.refs.map(k => all.find(p => p.key === k)).filter(Boolean).slice(0, MAX);
-  const out = []; for (let i = 0; out.length < MAX && list.some(x => x.pics[i]); i++) for (const x of list) { const p = all.find(p => p.x === x && p === all.filter(q => q.x === x)[i]); if (p && out.length < MAX) out.push(p); } return list.flatMap(x => out.filter(p => p.x === x));
+export function chosen(list, shot, byImage, limit = MAX) {
+  const useElements = !byImage && S.film.callBy === 'element';
+  const candidates = useElements ? list.filter(x => !x.w.element) : list;
+  return selectPictures(candidates, shot.refs, limit);
 }
 export const VIDEO = () => `Use ${CALL.video(1)} only for blocking, camera movement and timing, not for its look. Its plain single-color figures are placeholders: do not copy their smooth bodies, blank heads or stub hands, and do not take the colors of its props or its blob-shaped fire and smoke.`;
 /** @이름표를 실제로 들어가는 자료의 이름으로 바꾸고, 맨 앞에 무엇이 무엇인지 적는다. */
 export function resolve(prompt, list, picked, { video = false, byImage = false } = {}) {
-  const say = new Map(), head = []; list.forEach(x => { const n = picked.map((p, i) => p.x === x ? [i + 1, p] : null).filter(Boolean); if (!byImage && S.film.callBy === 'element' && x.w.element) say.set(x.tag, CALL.element(x.w.element)); else if (n.length) { say.set(x.tag, CALL.image(n[0][0])); head.push(`${n.map(([i, p]) => `${CALL.image(i)} is ${ROLE[p.slot]}`).join(', ')} of ${n.length > 1 ? 'the same ' : 'the '}${{ person: 'person', set: 'location', vehicle: 'vehicle', prop: 'object' }[kindOf(x.d)]} "${x.tag}".`); } });
+  const say = new Map(), head = [];
+  for (const x of list) {
+    if (!byImage && S.film.callBy === 'element' && x.w.element) {
+      say.set(x.tag, CALL.element(x.w.element));
+      continue;
+    }
+    const views = [];
+    for (const [i, pic] of picked.entries()) {
+      if (pic.x !== x) continue;
+      const name = CALL.image(i + 1);
+      if (!views.length) say.set(x.tag, name);
+      views.push(`${name} is ${ROLE[pic.slot]}`);
+    }
+    const kind = { person: 'character', set: 'location', vehicle: 'vehicle', prop: 'object' }[kindOf(x.d)];
+    if (views.length) head.push(`${views.join(', ')} of the ${views.length > 1 ? 'same ' : ''}${kind} "${x.tag}".`);
+  }
   const told = new Set(), known = new Map([...Object.values(S.assets), ...Object.values(S.sets)].map(d => [tagOf(d), d])), body = prompt.replace(/@([a-z0-9][a-z0-9_-]*)/g, (m, t) => { if (say.has(t)) return say.get(t); const d = known.get(t); if (!d) return m; if (told.has(t)) return `"${t}"`; told.add(t); return d.look ? `${d.look} ("${t}")` : `"${t}"`; });
   return [...(video ? [VIDEO()] : []), ...head, body].join(' ');
 }

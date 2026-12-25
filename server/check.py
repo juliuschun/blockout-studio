@@ -176,6 +176,7 @@ class V:
             self.vec(q + '/off', x.get('off'), lo=-20, hi=20); self.one(q + '/part', x.get('part'), LIMBS)
             if x.get('part') is not None and not isinstance(x.get('at'), str): self.bad(q + '/part', 'at이 배우 id일 때만 씁니다')
             if x.get('do') in ('look', 'reach'): self.target(q + '/at', x.get('at'), names)
+        if a.get('snout') is not None and type(a['snout']) is not bool: self.bad(w + '/snout', 'true 또는 false여야 합니다')
         self.curve(w + '/mouth', a.get('mouth'), ((0, 1),)); self.curve(w + '/face', a.get('face'), ((-90, 90), (-70, 70))); self.joints(w + '/joints', a.get('joints'), flies); self.ball(w + '/ball', a.get('ball'), names)
     def fly(self, w, a, names):
         """나는 길. at은 씬의 큰 길(course)에서 떨어진 자리, pos는 장면의 좌표."""
@@ -391,9 +392,31 @@ class V:
             if i >= len(clips):
                 self.num(q + '/at', c.get('at'), 0, 3600, True)
                 if c.get('on') not in ids: self.bad(q + '/on', f'얹을 본편 컷 "{c.get("on")}"이(가) clips에 없습니다')
+    def reference_frames(self, w, frames, world):
+        """파일 자체는 로컬에만 있으므로 견적을 요청할 때 존재 여부를 확인한다."""
+        frames = self.items(w, frames)
+        self.ids(w, frames)
+        for frame in frames:
+            q = f"{w}/{frame.get('id')}"
+            if not isinstance(frame.get('scene'), str) or frame['scene'] not in world['scenes']:
+                self.bad(q + '/scene', '없는 씬입니다')
+            if not isinstance(frame.get('file'), str) or not IMAGE.fullmatch(frame['file']):
+                self.bad(q + '/file', '등록한 이미지가 아닙니다. refs 도구나 화면으로 먼저 넣으세요')
+            self.num(q + '/t', frame.get('t'), 0, 36000, True)
+            self.text(q + '/note', frame.get('note'), 200)
+            if 'window' in frame or 'subject' in frame:
+                subject, span = frame.get('subject'), frame.get('window')
+                if not isinstance(subject, str) or subject not in world['assets']:
+                    self.bad(q + '/subject', '없는 인물 또는 소품입니다')
+                if not (isinstance(span, list) and len(span) == 2 and
+                        all(type(t) in (int, float) and math.isfinite(t) for t in span) and
+                        0 <= span[0] < span[1] <= 36000):
+                    self.bad(q + '/window', '참고 구간은 시작과 끝을 초로 적어 주세요')
+
     def film(self, w, f, world):
         self.text(w + '/title', f.get('title'), 120); self.text(w + '/look', f.get('look'), 2000); self.num(w + '/fps', f.get('fps'), 12, 60, True); self.num(w + '/width', f.get('width'), 256, 3840, True); self.num(w + '/height', f.get('height'), 256, 3840, True)
         if isinstance(f.get('width'), int) and f['width'] % 2 or isinstance(f.get('height'), int) and f['height'] % 2: self.bad(w, '화면 크기는 짝수여야 합니다')
+        self.reference_frames(w + '/referenceFrames', f.get('referenceFrames'), world)
         xs = self.items(w + '/sound', f.get('sound')); self.ids(w + '/sound', xs)
         for x in xs:
             q = f'{w}/sound/{x.get("id")}'; self.text(q + '/name', x.get('name'), 120); self.num(q + '/at', x.get('at'), 0, 36000, True); self.num(q + '/in', x.get('in'), 0, 36000); self.num(q + '/out', x.get('out'), 0, 36000, True); self.num(q + '/gain', x.get('gain'), 0, 1)
@@ -434,11 +457,16 @@ def world(w, docs):
     try:
         for d in docs:
             kind, _, id = d.partition('/')
-            if kind == 'film': v.film('film', w['film'], w); v.cut('film/edit', w['film'].get('edit'), w); continue
+            if kind == 'film': continue
             shared |= kind in ('set', 'asset'); value = w[kind + 's'].get(id)
             if kind == 'scene': scenes.add(id)
             elif value is not None: v.move(d, value) if kind == 'move' else v.motion(d, value) if kind == 'motion' else v.asset(d, value) if kind == 'asset' else v.set(d, value, w)
-        if any(d.startswith('scene/') for d in docs): v.film('film', w['film'], w)
+        if 'film' in docs or scenes:
+            v.film('film', w['film'], w)
+        elif any(d.startswith('asset/') for d in docs):
+            v.reference_frames('film/referenceFrames', w['film'].get('referenceFrames'), w)
+        if 'film' in docs:
+            v.cut('film/edit', w['film'].get('edit'), w)
         if shared: scenes |= set(w['scenes']); [v.set(f'set/{k}', s, w) for k, s in w['sets'].items() if f'set/{k}' not in docs]
         for s in scenes:
             if s in w['scenes']: v.scene(f'scene/{s}', w['scenes'][s], w)
