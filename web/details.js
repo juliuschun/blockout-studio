@@ -48,8 +48,8 @@ export function shotDetails(shot) {
 export const korean = s => /[가-힣]/.test((s ?? '').replace(/["“][^"”]*["”]/g, ''));
 /** 이 씬에 나오는 인물과 탈것의 외형 [[이름, 외형]]. 옮길 때 누구인지 알려 준다. */
 const looks = () => [...new Map((S.scenes[A.scene]?.actors ?? []).map(a => [a.asset, S.assets[a.asset]]).filter(([, d]) => d?.look && ['person', 'vehicle'].includes(d.kind)))].map(([, d]) => [[d.name, `@${tagOf(d)}`].filter(Boolean).join(' '), d.look]);
-/** 외형이 바뀌었는지 알아보는 짧은 표시. 사람을 동물로 바꾸면 전에 옮긴 "the man"은 못 쓴다. */
-const castKey = () => { let n = 2166136261; for (const c of looks().map(x => x[1]).sort().join('|')) n = Math.imul(n ^ c.codePointAt(0), 16777619); return (n >>> 0).toString(36); };
+/** 이름표나 외형이 바뀌었는지 알아보는 짧은 표시. 사람을 동물로 바꾸면 전에 옮긴 "the man"은 못 쓴다. */
+const castKey = () => { let n = 2166136261; for (const c of looks().map(x => x.join(' ')).sort().join('|')) n = Math.imul(n ^ c.codePointAt(0), 16777619); return (n >>> 0).toString(36); };
 /** 컷 내용의 영문. 한글로 적었으면 옮겨 둔 것이 지금 글과 지금 외형의 것일 때만 쓴다. */
 export const actionText = s => !s.action?.trim() ? '' : !korean(s.action) ? s.action.trim() : s.actionEn?.of === s.action && (!s.actionEn.cast || s.actionEn.cast === castKey()) ? s.actionEn.text : '';
 /** 이 구간의 프롬프트에 들어가야 하는데 아직 영문이 아닌 글. */
