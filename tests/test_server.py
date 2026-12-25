@@ -2,7 +2,7 @@
 import http.client, json, os, shutil, socket, stat, subprocess as sp, sys, tempfile, time, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
-from server import check, context, editors, media
+from server import check, context, editors, media, takes
 from server.docs import Refused, Store
 from server.jobs import Notes
 
@@ -159,6 +159,47 @@ class Athletes(Base):
         self.s.commit([dict(op='set', path='asset/player', value=dict(kind='person', name='선수', body='athlete')), dict(op='set', path='scene/chase/actors/star', value=dict(id='star', asset='player', pos=[0, 0, 0])), dict(op='set', path='scene/chase/actors/orb', value=dict(id='orb', asset='basketball', pos=[1, 0, 0]))], 'a')
         self.s.commit([op('joints', [dict(t=0, **{'as': 'run'}), dict(t=1, crouch=.5, armL=[90, 10, 20])]), op('actions', [dict(do='jump', t=1, height=.9, hang=.4), dict(do='reach', t=1, until=2, at='orb', hand='r')]), op('ball', [dict(t=0, by='star', at=[.4, 1, .3], go='bounce'), dict(t=2, at=[3, 3, 0])], 'orb')], 'c')
         bad(op('joints', [dict(t=0, **{'as': 'fly'})])); bad(op('joints', [dict(t=1), dict(t=1)])); bad(op('ball', [dict(t=0, by='ghost', at=[0, 1, 0])], 'orb')); bad(op('ball', [dict(t=0)], 'orb')); bad(op('motions', [dict(t=0, use='run')]))
+
+class Takes(Base):
+    """AI 영상. 가짜 힉스필드(tests/fake_higgsfield.py)로 시험하므로 크레딧이 들지 않는다."""
+    def setUp(self):
+        super().setUp(); self.d = self.t/'hf'; self.d.mkdir(); fake = ROOT/'tests/fake_higgsfield.py'; fake.chmod(0o755); (self.d/'out.mp4').write_bytes(b'v' * 4000)
+        self.keep = (takes.ROOT, takes.EVERY); takes.ROOT, takes.EVERY = self.t, .05; os.environ.update(STUDIO_HIGGSFIELD=str(fake), FAKE_HF=str(self.d)); takes.ACCOUNT.at = 0; self.k = takes.Takes(self.s)
+        (self.t/'library/refs/takes').mkdir(parents=True, exist_ok=True); (self.t/'library/refs/takes/a.png').write_bytes(b'png'); (self.t/'exports/sample/ai').mkdir(parents=True); (self.t/'exports/sample/ai/c.mp4').write_bytes(b'clip')
+    def tearDown(self):
+        self.until(lambda: not self.k.watching); takes.ROOT, takes.EVERY = self.keep; [os.environ.pop(k) for k in ('STUDIO_HIGGSFIELD', 'FAKE_HF')]; super().tearDown()
+    def until(self, f):
+        for _ in range(200):
+            if f(): return True
+            time.sleep(.05)
+        self.fail('끝나지 않았습니다')
+    def calls(self, *head): return [c for c in map(json.loads, (self.d/'log').read_text().splitlines()) if c[:len(head)] == list(head)]
+    def ask(self, **kw): return self.k.quote({**dict(prompt='@Video1 a "dog"; $(x)', resolution='720p', seconds=5, video='c.mp4', images=[dict(file='takes/a.png', role='ref', at=1.5)], scene='chase', shots=['s1'], **{'from': 0, 'to': 5}), **kw})
+    def test_quote_make_and_receive(self):
+        q = self.ask(); self.assertEqual((q['credits'], q['account']['credits']), (15, 100.5)); self.assertEqual((self.k.all(), self.calls('generate', 'create')), ([], []))
+        a = self.calls('generate', 'cost')[0]; self.assertEqual(a[a.index('--mode') + 1], 'reference-to-video'); self.assertEqual(a[-2:], ['--prompt', 'Reference @Video1 a "dog"; $(x)']); self.assertLess(a.index('--video-references'), a.index('--image-references'))
+        self.assertRaises(Refused, self.k.make, q['id'], 14); t = self.k.make(q['id'], 15); self.assertRaises(Refused, self.k.make, q['id'], 15); self.assertEqual(len(self.calls('generate', 'create')), 1); self.assertEqual(t['images'][0]['at'], 1.5)
+        self.until(lambda: self.k.get(t['id'])['status'] == 'done'); self.assertTrue(self.k.media(t['id'] + '.mp4').is_file() and self.k.media(t['id'] + '.ref.mp4').is_file())
+        self.k.act(t['id'], 'pick'); self.assertTrue(self.k.get(t['id'])['picked']); self.k.act(t['id'], 'hide'); self.assertTrue(self.k.media(t['id'] + '.mp4').is_file()); self.assertRaises(Refused, self.k.media, '../film.json')
+    def test_price_rose(self):
+        q = self.ask(video=None); (self.d/'mode').write_text('up'); self.assertRaises(Refused, self.k.make, q['id'], 15); self.assertEqual((self.calls('generate', 'create'), self.k.all()), ([], []))
+    def test_lost_answer_is_not_sent_twice(self):
+        q = self.ask(); (self.d/'mode').write_text('lost'); t = self.k.make(q['id'], 15); self.assertTrue(t['job']); self.until(lambda: self.k.get(t['id'])['status'] == 'done'); self.assertEqual(len(self.calls('generate', 'create')), 1)
+    def test_failures(self):
+        q = self.ask(); (self.d/'mode').write_text('refuse'); t = self.k.make(q['id'], 15); self.assertEqual(t['status'], 'failed'); self.assertIn('Something broke', t['error'])
+        (self.t/'exports/sample/ai/c.mp4').write_bytes(b'clip'); (self.d/'mode').write_text('fail'); q = self.ask(); t = self.k.make(q['id'], 15); self.until(lambda: self.k.get(t['id'])['status'] == 'failed')
+        for bad in (dict(seconds=2), dict(seconds=31), dict(prompt=' '), dict(resolution='4k'), dict(video='../../x.mp4'), dict(images=[dict(file='../../films/sample/film.json')]), dict(images=[dict(file='takes/a.png', role='end')] * 2)):
+            with self.subTest(bad): self.assertRaises(Refused, self.ask, **bad)
+    def test_restart_picks_up_the_job(self):
+        q = self.ask(); takes.EVERY = 5; t = self.k.make(q['id'], 15); self.k.patch(t['id'], status='sending', job=None); takes.EVERY = .05; again = takes.Takes(self.s); self.until(lambda: again.get(t['id'])['status'] == 'done'); self.assertEqual(len(self.calls('generate', 'create')), 1); self.until(lambda: not again.watching)
+    def test_modes(self):
+        self.ask(video=None, images=[]); self.ask(video=None, images=[dict(file='takes/a.png', role='start')]); m = [c[c.index('--mode') + 1] for c in self.calls('generate', 'cost', 'kling4_0') if c[c.index('--resolution') + 1] == '720p']; self.assertEqual(m, ['text-to-video', 'image-to-video'])
+        q = self.ask(); self.assertEqual({(o['model'], o['size']) for o in q['others']}, {('kling4_0', '1080p'), ('kling_4_5_preview', '480p'), ('kling_4_5_preview', '1080p')}); r = self.ask(video=None, reuse=q['id'], resolution='1080p'); self.assertTrue(self.k.media(r['id'] + '.ref.mp4').is_file())
+        new = dict(model='kling_4_5_preview', resolution='480p'); self.assertRaises(Refused, self.ask, reuse=q['id'], video=None, **new); self.ask(video=None, seconds=45, **new); c = self.calls('generate', 'cost', 'kling_4_5_preview')[-1]; self.assertNotIn('--mode', c); self.assertNotIn('--video-references', c)
+    def test_revise(self):
+        old = editors.ask; seen = []; editors.ask = lambda which, prompt, image=None: seen.append(prompt) or dict(kind='edit', reply='먼지를 늘렸습니다', ops=[dict(op='set', path='prompt', value='More dust.')])
+        try: r = self.k.revise('claude', 'Dust.', '먼지를 더'); self.assertEqual((r['body'], r['by']), ('More dust.', 'Claude')); self.assertIn('먼지를 더', seen[0]); self.assertRaises(Refused, self.k.revise, 'claude', 'x', ' ')
+        finally: editors.ask = old
 
 class Flyers(Base):
     def test_course_flight_and_effects(self):

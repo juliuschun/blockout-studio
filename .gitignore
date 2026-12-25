@@ -13,6 +13,7 @@ films/*/sound/
 # 직접 만든 견본 소리는 예외
 !films/sunset-court/sound/
 films/*/ref/
+films/*/ai/
 library/refs/
 *.mp4
 *.mov

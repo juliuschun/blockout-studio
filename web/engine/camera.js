@@ -77,7 +77,8 @@ export const MOVES = {
 
 const cmp = (a, b, tol) => Math.abs(a - b) > tol;
 /** 카메라 값을 영상 모델이 알아듣는 짧은 영어로 옮긴다. */
-export function describe(film, shot) {
+export function describe(film, shot) { const [w, m] = reading(film, shot); return [...w, ...(m.length ? m : ['static camera'])].join(', '); }
+function reading(film, shot) {
   const cam = shot.camera ?? {}, K = (cam.keys?.length ? cam.keys : [{}]).map(fullKey), a = K[0], b = K.at(-1), w = [];
   const el = (a.elevation + b.elevation) / 2;
   w.push(el > 70 ? 'top-down view' : el > 25 ? 'high angle' : el < -6 ? 'low angle' : 'eye-level', `${Math.round(a.lens)}mm lens`);
@@ -90,5 +91,25 @@ export function describe(film, shot) {
   const p = film.target(cam.target, shot.start), q = film.target(cam.target, shot.end);
   if (len(sub(p, q)) > 1) m.push(cam.move === 'pan' ? 'camera pans to follow the subject' : 'camera tracks with the subject');
   if (cam.handheld > .25) m.push('handheld'); if (a.roll || b.roll) m.push('dutch angle');
-  return [...w, ...(m.length ? m : ['static camera'])].join(', ');
+  return [w, m];
+}
+/** 렌즈, 화각, 거리, 높이, 초점 깊이까지 숫자로 적은 영문. 영상 모델에 카메라 값을 그대로 전할 때 쓴다. a, b는 보여 줄 구간(초). */
+export function optics(film, shot, a = shot.start, b = shot.end) {
+  a = Math.max(a, shot.start); b = Math.min(b, shot.end) - 1 / film.fps; const at = t => film.camera(t), p = at(a), q = at(Math.max(a, b)), [w, m] = reading(film, shot), r = v => +v.toFixed(v < 10 ? 1 : 0), fov = l => Math.round(2 * Math.atan(18 / l) * 180 / Math.PI);
+  const both = (x, y, near, f) => Math.abs(x - y) > near ? `${f(x)} to ${f(y)}` : f(x), far = c => len(sub(c.look, c.eye)), out = [`${both(p.lens, q.lens, 2, v => `${Math.round(v)}mm`)} full-frame lens (${both(fov(p.lens), fov(q.lens), 2, v => `${v}°`)} horizontal field of view)`, w[0], w[2]];
+  const up = c => c.eye[1] - c.look[1], side = v => Math.abs(v) < .3 ? 'level with the subject' : `${r(Math.abs(v))} m ${v < 0 ? 'below' : 'above'} the subject`; out.push(`camera ${both(up(p), up(q), .6, side)}`); out.push(`${both(far(p), far(q), Math.max(.4, far(p) * .1), v => `${r(v)} m`)} from the subject`, ...m);
+  let trip = 0, last = p.eye; for (let i = 1; i <= 12; i++) { const e = at(a + (b - a) * i / 12).eye; trip += len(sub(e, last)); last = e; } if (trip < .05 && !m.length) out.push('locked-off camera'); else if (trip > 1) out.push(`camera travels about ${r(trip)} m`);
+  // 초점이 맞는 앞뒤 폭. 35mm 필름의 착란원 0.03mm 기준
+  const d = p.focus, H = p.lens ** 2 / (p.fstop * .03) / 1000, width = d < H ? 2 * d * d * H / (H * H - d * d) : Infinity; out.push(`f/${r(p.fstop)}, ${width < d * .35 ? 'shallow depth of field with a soft background' : width < d * 2 ? 'moderate depth of field' : 'deep focus'}`);
+  return out.join(', ');
+}
+/** 참고 영상을 못 받는 모델에게 줄 글. 시각마다 카메라가 어디 있고 대상이 화면 어디에 얼마나 크게 보이는지. 시각은 zero부터 잰 초. */
+export function beats(film, shot, a, b, zero = a) {
+  a = Math.max(a, shot.start); b = Math.min(b, shot.end) - 1 / film.fps; const n = clamp(Math.ceil((b - a) / 1.2) + 1, 2, 5), cam = new THREE.PerspectiveCamera(), aspect = film.width / film.height, r = v => +v.toFixed(1);
+  const say = Array.from({ length: n }, (_, i) => {
+    const t = a + (b - a) * i / (n - 1), c = film.camera(t), at = film.target(shot.camera.target, t), d = len(sub(at, c.eye)); apply(cam, c, aspect); cam.updateMatrixWorld(true); const v = new THREE.Vector3(...at).project(cam), x = v.x * .5 + .5, y = .5 - v.y * .5, tall = 1.75 / (d * 36 / c.lens / aspect);
+    const where = v.z > 1 || x < 0 || x > 1 || y < 0 || y > 1 ? 'the subject is out of frame' : `the subject is ${x < .4 ? 'left of center' : x > .6 ? 'right of center' : 'centered'}${y < .35 ? ', high in frame' : y > .65 ? ', low in frame' : ''}`;
+    return `${r(t - zero)}s ${Math.round(c.lens)}mm, ${r(d)} m away, ${where}, a standing person would fill about ${Math.min(200, Math.round(tall * 20) * 5)}% of the frame height`;
+  });
+  return say.join('; ');
 }

@@ -19,24 +19,25 @@ import { basicPrompt, isOld, material, movie, packageShot, suggest } from './exp
 import { MAX, assetList, setCard } from './refs.js';
 import { connectAI } from './connect.js';
 import { filmScript, shotScript } from './script.js';
+import { takesTab } from './takes.js';
 
 /** 지금 하는 일에 필요한 탭만 보여 준다. 맨 앞이 기본이다. */
 const TABS = { flow: ['작품', '노트'], scene: ['장면', '카메라', '물체', '노트'], cut: ['편집', '카메라', '물체', '노트'] };
-const OUT = { 내보내기: tr('내보내기'), 내역: tr('수정 내역') }, LABEL = { 물체: tr('인물·소품'), 노트: tr('노트·채팅') }, STATUS = { draft: tr('작업 중'), review: tr('검토 중'), locked: tr('확정') }, LIGHT = { day: tr('낮'), overcast: tr('흐림'), dusk: tr('노을'), night: tr('밤'), indoor: tr('실내') };
+const OUT = { 내보내기: tr('내보내기'), 내역: tr('수정 내역'), 영상: tr('AI 영상') }, LABEL = { 물체: tr('인물·소품'), 노트: tr('노트·채팅') }, STATUS = { draft: tr('작업 중'), review: tr('검토 중'), locked: tr('확정') }, LIGHT = { day: tr('낮'), overcast: tr('흐림'), dusk: tr('노을'), night: tr('밤'), indoor: tr('실내') };
 
 export function renderPanel() {
-  if (!A.film) return; side(); const list = TABS[A.board ? 'flow' : A.cut ? 'cut' : 'scene'], out = OUT[A.tab], left = S.notes.filter(n => n.status !== 'done').length; if (!out && !list.includes(A.tab)) A.tab = list[0]; $('export').setAttribute('aria-pressed', A.tab === '내보내기'); $('history').setAttribute('aria-pressed', A.tab === '내역');
+  if (!A.film) return; side(); const list = TABS[A.board ? 'flow' : A.cut ? 'cut' : 'scene'], out = OUT[A.tab], left = S.notes.filter(n => n.status !== 'done').length; if (!out && !list.includes(A.tab)) A.tab = list[0]; $('export').setAttribute('aria-pressed', A.tab === '내보내기'); $('history').setAttribute('aria-pressed', A.tab === '내역'); $('takes').setAttribute('aria-pressed', A.tab === '영상');
   const names = JSON.stringify([out, list, left]); if ($('tabs').dataset.key !== names) { $('tabs').dataset.key = names; $('tabs').replaceChildren(...(out ? [h('b', {}, out), h('button', { class: 'x', onclick: () => toggleOut(A.tab) }, icon('x'), tr('닫기'))] : list.map(t => h('button', { role: 'tab', 'data-tab': t, onclick: () => { A.tab = t; A.shelf = false; renderPanel(); $('panel').scrollTop = 0; } }, `${LABEL[t] ?? tr(t)}${t === '노트' && left ? ` ${left}` : ''}`)))); }
   for (const b of $('tabs').querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === A.tab);
   const p = $('panel'), a = document.activeElement; if (p.contains(a) && /TEXTAREA/.test(a.tagName)) return; // 글 쓰는 중에는 다시 그리지 않는다
   if (A.playing && A.tab !== '카메라') return; unpreview(); const y = p.scrollTop, focus = p.contains(a) ? a.getAttribute('aria-label') : null;
-  p.replaceChildren(...({ 작품: filmTab, 장면: sceneTab, 편집: cutTab, 카메라: cameraTab, 물체: castTab, 노트: noteTab, 내보내기: exportTab, 내역: historyTab })[A.tab]().filter(Boolean)); p.scrollTop = y;
+  p.replaceChildren(...({ 작품: filmTab, 장면: sceneTab, 편집: cutTab, 카메라: cameraTab, 물체: castTab, 노트: noteTab, 내보내기: exportTab, 내역: historyTab, 영상: takesTab })[A.tab]().filter(Boolean)); p.scrollTop = y;
   if (focus) p.querySelector(`[aria-label="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 
 let before = null;
 /** 내보내기와 수정 내역은 어느 단계에서나 위쪽 단추로 열고 닫는다. */
-export function toggleOut(tab) { if (!A.film || (tab === '내역' && S.demo)) return; if (A.tab === tab) A.tab = before; else { if (!OUT[A.tab]) before = A.tab; A.tab = tab; want.scope = A.cut ? 'edit' : A.board ? 'all' : 'cut'; } renderPanel(); $('panel').scrollTop = 0; }
+export function toggleOut(tab) { if (!A.film || (tab !== '내보내기' && S.demo)) return; if (A.tab === tab) A.tab = before; else { if (!OUT[A.tab]) before = A.tab; A.tab = tab; want.scope = A.cut ? 'edit' : A.board ? 'all' : 'cut'; } renderPanel(); $('panel').scrollTop = 0; }
 
 // ── 작품: 흐름 화면에서
 function filmTab() {
@@ -119,10 +120,10 @@ function packGroup(f, s) {
     h('div', { class: 'seg', role: 'group', 'aria-label': tr('프롬프트에서 부르는 방식') }, btn(tr('이미지 순서로 (@Image1)'), () => save([{ op: 'remove', path: 'film/callBy' }], tr('부르는 방식')), { 'aria-pressed': !byName }), btn(tr('힉스필드 등록 이름으로'), () => save([{ op: 'set', path: 'film/callBy', value: 'element' }], tr('부르는 방식')), { 'aria-pressed': byName })),
     byName && list.some(x => !x.w.element) && h('p', {}, tr('등록 이름을 적지 않은 것은 이미지 순서로 부릅니다.')), fold('final', tr('실제로 나갈 프롬프트'), h('p', { class: 'final' }, prompt), btn([icon('copy'), tr('복사')], async () => { await navigator.clipboard.writeText(prompt); toast(tr('복사했습니다')); })));
 }
-const range = (film, s) => ({ film, forced: s.take ? s : null, from: Math.round(s.start * film.fps), to: Math.round(s.end * film.fps) });
-async function run(job) {
+export const range = (film, s) => ({ film, forced: s.take ? s : null, from: Math.round(s.start * film.fps), to: Math.round(s.end * film.fps) });
+export async function run(job, over = tr('내보냈습니다')) {
   pause(); await flushCamera(); letGo(); if (A.busy) return; stop = false; const b = $('busy'), t = h('div', {}, tr('준비 중')), here = [A.scene, A.t]; b.replaceChildren(t, h('button', { onclick: () => { stop = true; } }, tr('멈추기'))); b.hidden = false; A.pick = null; const free = A.free; A.free = false; paint(); A.busy = true; A.film.forced = null;
   A.gl.domElement.style.visibility = 'hidden';
-  try { await job({ ...opt, stop: () => stop, onProgress: (n, all) => { t.textContent = tr`${A.step ?? ''}${n} / ${all} 프레임`; } }); toast(tr('내보냈습니다')); } finally { A.busy = false; A.step = ''; A.gl.domElement.style.visibility = ''; b.hidden = true; A.free = free; if (A.cut) await refresh(); else await open(here[0], here[1]); }
+  try { await job({ ...opt, stop: () => stop, onProgress: (n, all) => { t.textContent = tr`${A.step ?? ''}${n} / ${all} 프레임`; } }); if (over) toast(over); } finally { A.busy = false; A.step = ''; A.gl.domElement.style.visibility = ''; b.hidden = true; A.free = free; if (A.cut) await refresh(); else await open(here[0], here[1]); }
 }
 const pack = list => { if (!list.length) return toast(tr('확정한 컷이 없습니다'), true); return run(async o => { let i = 0; for (const [id, sid] of list) { A.step = tr`컷 ${++i}/${list.length} · `; const film = await prepare(id); await packageShot(A.gl, film, film.shots.find(s => s.id === sid), o); } A.last = { path: tr`자료 ${list.length}개를 exports 폴더에 만들었습니다`, dir: list.length === 1 || new Set(list.map(x => x[0])).size === 1 ? list[0][0] : '' }; }); };

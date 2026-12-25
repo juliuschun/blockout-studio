@@ -8,6 +8,7 @@
   <button id="history" class="ghost" aria-pressed="false" title="누가 언제 무엇을 고쳤는지 보고 되돌리기 (H)"><i data-i="clock" data-s="17"></i>수정 내역</button>
   <span id="saved"></span><span class="grow"></span>
   <label class="wide" for="editor">수정하는 AI</label><select id="editor" aria-label="수정하는 AI"></select>
+  <button id="takes" aria-pressed="false" title="블로킹을 AI 영상으로 바꾸고, 고쳐서 다시 만들기 (G)"><i data-i="spark" data-s="16"></i>AI 영상</button>
   <button id="export" aria-pressed="false"><i data-i="export" data-s="16"></i>내보내기</button>
 </header>
 <main>
@@ -52,6 +53,7 @@
 </main>
 <dialog id="help" aria-label="사용법"></dialog>
 <dialog id="ai-dlg" aria-label="AI 연결"></dialog>
+<dialog id="take-dlg" aria-label="만든 영상"></dialog>
 <dialog id="films-dlg" aria-label="작품"></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="./app.js"></script>

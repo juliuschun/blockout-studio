@@ -12,6 +12,7 @@ Blockout Studio is a local previsualization tool. You stage actors, props, camer
 - **Direct the camera with pictures.** Pick size, angle and movement from small renders of your own scene, or drag the view. Dragging is only a trial until you press Save.
 - **See and undo every edit.** History shows who changed what, with before and after pictures, and restores one shot or the whole film.
 - **Cut a longer piece.** Scenes, sequences, an edit timeline with B-roll, sound, dialogue and acting notes.
+- **Turn it into AI video without leaving.** Pick a stretch, see the price in credits, make it with Kling through your own Higgsfield account, compare it with the blockout side by side, then change the prompt and redo. The camera's lens, field of view, distance and movement go into the prompt for you.
 - **Physics, motion capture and athletes.** Collisions, blasts, 30 motion clips, and figures that can dribble, pass and shoot.
 - **Your scenes are data, not code.** Scenes are JSON files. The AI proposes changes to values, the server checks them, and no AI-written code is run to change a scene.
 
@@ -27,8 +28,9 @@ You need a Mac. The studio is built and used on macOS. The server and the page a
 | A current browser with WebGL 2 | Everything | Chrome or Safari |
 | FFmpeg | Exporting MP4, importing sound and video | `brew install ffmpeg` |
 | [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://learn.chatgpt.com/docs/codex/cli), signed in | Editing with AI | See step 3 |
+| [Higgsfield CLI](https://www.npmjs.com/package/@higgsfield/cli), signed in, optional | Making AI video inside the studio | `npm install -g @higgsfield/cli`, then `higgsfield auth login` |
 
-There is no `npm install`, no `pip install` and no build step.
+The studio itself needs no `npm install`, no `pip install` and no build step.
 
 **1. Download it**
 

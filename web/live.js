@@ -1,13 +1,14 @@
 // 서버와 이어 둔 선. 바깥의 Claude Code나 Codex가 고치면 바로 다시 그리고, "지금 보는 것"을 물으면 답한다.
 import { tr } from './lang.js';
 import { A, flushCamera, frames, guard, open, order, paint, pause, play, prepare, refresh, seek, setFree, setMode, setRange, shot, timeline, toast, context, header } from './app.js';
-import { S, call, pull, pullNotes } from './store.js';
+import { S, call, pull, pullNotes, pullTakes } from './store.js';
 import { original } from './draft.js';
 import { moment, moments } from './moment.js';
 import { renderPanel } from './panels.js';
 import { chat, pins } from './chat.js';
 import { go } from './cut.js';
 import { expand } from './moves.js';
+import { takesChanged } from './takes.js';
 
 let build = null, waiting = null;
 /** 도구 자체가 고쳐지면 하던 자리 그대로 다시 연다. 글을 쓰거나 내보내는 중이면 끝날 때까지 기다린다. */
@@ -54,7 +55,7 @@ export function connect() {
   const es = new EventSource(`/api/live/${page}`), touch = () => call('/api/touch', { page }).catch(() => {});
   es.onmessage = guard(async e => {
     const d = JSON.parse(e.data); if (d.film !== S.id) return A.moving || location.reload(); if (build && d.build !== build) renew(); build ??= d.build;
-    for (const q of d.asks) answer(q); if (d.notes !== S.noteRev) notes().catch(() => {}); if (d.rev !== S.history.rev && !d.asks.some(q => q.do === 'check')) await sync();
+    for (const q of d.asks) answer(q); if (d.notes !== S.noteRev) notes().catch(() => {}); if (d.takes !== S.takeRev) pullTakes().then(takesChanged).catch(() => {}); if (d.rev !== S.history.rev && !d.asks.some(q => q.do === 'check')) await sync();
   });
   addEventListener('focus', touch); document.addEventListener('pointerdown', touch);
 }

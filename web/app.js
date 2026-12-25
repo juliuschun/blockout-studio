@@ -9,6 +9,7 @@ import { fillIcons, icon } from './icons.js';
 import { parse } from './commands.js';
 import * as voice from './voice.js';
 import { renderPanel, toggleOut } from './panels.js';
+import { picked } from './takes.js';
 import { help, sideSetup, toggleSide } from './side.js';
 import { cutPaint, cutPlay, cutRefresh, cutKeys, cutSetup, go as goCut, jumpCut } from './cut.js';
 import { draw as drawFlow, enter, flowSetup } from './flow.js';
@@ -223,7 +224,7 @@ export function setRange(r, keep) { if (r) { const f = A.film, q = v => clamp(Ma
     if (m0(e)) return; const S0 = A.film.shots, lo = S0[mode.i].start + .2, hi = S0[mode.i + 1] ? S0[mode.i + 1].end - .2 : 600; mode.to = +clamp(mode.end + (e.clientX - mode.x) * mode.scale, lo, hi).toFixed(2); $('time').textContent = tr`${mode.i + 1}번 컷 끝 ${mode.to}초`; const el = l.querySelector(`[data-cut="${mode.i}"]`); el.style.left = `${mode.to / A.film.duration * 100}%`; });
   l.addEventListener('pointerup', e => { const m = mode; mode = null; if (!m || m.scrub) return;
     if (m.ck) { if (m.on && editCamera(c => { c.keys[m.ck[1]].at = +m.at.toFixed(3); }, tr('카메라 키 시각'), true)) goKey(...m.ck); return; }
-    if (m.from !== undefined) { const t = time(e); if (m.on && A.range) { seek(A.range[0]); const r = l.getBoundingClientRect(), v = $('view').getBoundingClientRect(); return openAt([(r.left + (A.range[0] + A.range[1]) / 2 / A.film.duration * r.width - 220 - v.left) / v.width, 1]); } if (A.range && (t < A.range[0] || t > A.range[1])) setRange(null); else if (isOpen()) closeChat(); return seek(t); }
+    if (m.from !== undefined) { const t = time(e); if (m.on && A.range) { if (A.tab === '영상') return picked(); seek(A.range[0]); const r = l.getBoundingClientRect(), v = $('view').getBoundingClientRect(); return openAt([(r.left + (A.range[0] + A.range[1]) / 2 / A.film.duration * r.width - 220 - v.left) / v.width, 1]); } if (A.range && (t < A.range[0] || t > A.range[1])) setRange(null); else if (isOpen()) closeChat(); return seek(t); }
     if (m.to && m.to !== m.end) save([{ op: 'set', path: at(`shots/${A.film.shots[m.i].id}/end`), value: m.to }], tr`${m.i + 1}번 컷 길이`); });
   l.addEventListener('pointercancel', () => { mode = null; });
 }
@@ -281,10 +282,10 @@ mapSetup(); $('v-free').onclick = () => setFree(true); $('v-shot').onclick = () 
 addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return; const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); return back(!e.shiftKey); } if (e.metaKey || e.ctrlKey || e.altKey || !A.film) return;
-  if (k === '?') return help(); if (k === '\\') return toggleSide(); if (document.querySelector('dialog[open]')) return; if (A.cut && cutKeys(k, e)) return e.preventDefault(); if (k >= '1' && k <= '3') return guard(setMode)(['flow', 'scene', 'cut'][k - 1]); if (A.board) return; const f = { e: guard(() => setMode(A.cut ? 'scene' : 'cut')), ' ': () => A.playing ? pause() : play(), arrowleft: () => { pause(); seek(A.t - (e.shiftKey ? 10 : 1) / A.film.fps); }, arrowright: () => { pause(); seek(A.t + (e.shiftKey ? 10 : 1) / A.film.fps); }, '[': () => jump(-1), ']': () => jump(1), k: addKey, h: () => toggleOut('내역'), enter: () => { if (A.draft) return keep(); if (!isOpen()) openAt([.5, .6]); }, f: () => setFree(!A.free), m: () => $('v-map').click(), c: () => $('v-cams').hidden || $('v-cams').click(), v: toggleRef, r: () => $('mic').click(), escape: () => { if (isOpen()) return closeChat(); if (A.draft) return revert(); A.pick = A.spot = null; setRange(null); paint(); renderPanel(); } }[k];
+  if (k === '?') return help(); if (k === '\\') return toggleSide(); if (document.querySelector('dialog[open]')) return; if (A.cut && cutKeys(k, e)) return e.preventDefault(); if (k >= '1' && k <= '3') return guard(setMode)(['flow', 'scene', 'cut'][k - 1]); if (A.board) return; const f = { e: guard(() => setMode(A.cut ? 'scene' : 'cut')), ' ': () => A.playing ? pause() : play(), arrowleft: () => { pause(); seek(A.t - (e.shiftKey ? 10 : 1) / A.film.fps); }, arrowright: () => { pause(); seek(A.t + (e.shiftKey ? 10 : 1) / A.film.fps); }, '[': () => jump(-1), ']': () => jump(1), k: addKey, h: () => toggleOut('내역'), g: () => toggleOut('영상'), enter: () => { if (A.draft) return keep(); if (!isOpen()) openAt([.5, .6]); }, f: () => setFree(!A.free), m: () => $('v-map').click(), c: () => $('v-cams').hidden || $('v-cams').click(), v: toggleRef, r: () => $('mic').click(), escape: () => { if (isOpen()) return closeChat(); if (A.draft) return revert(); A.pick = A.spot = null; setRange(null); paint(); renderPanel(); } }[k];
   if (f && !(e.target.type === 'range' && k.startsWith('arrow')) && !(e.target.tagName === 'BUTTON' && k === ' ')) { e.preventDefault(); f(); } });
 new ResizeObserver(() => { if (A.film && !A.busy) { layout(); paint(); timeline(); } }).observe($('view'));
-dress(); fillIcons(); $('export').onclick = () => toggleOut('내보내기'); $('history').onclick = () => toggleOut('내역'); sideSetup();
+dress(); fillIcons(); $('export').onclick = () => toggleOut('내보내기'); $('history').onclick = () => toggleOut('내역'); $('takes').hidden = S.demo; $('takes').onclick = () => toggleOut('영상'); sideSetup();
 
 // 새로 고쳐도 보던 자리로 돌아온다
 addEventListener('pagehide', () => { if (A.film) sessionStorage.setItem('here', JSON.stringify({ film: S.id, scene: A.scene, t: A.t, T: A.T, mode: A.board ? 'flow' : A.cut ? 'cut' : 'scene', tab: A.tab, pick: A.pick, draft: A.draft })); });

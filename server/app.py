@@ -3,7 +3,7 @@ import argparse, base64, hashlib, json, mimetypes, os, re, select, shutil, socke
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
-from . import check, editors, export, media, voice
+from . import check, editors, export, media, takes, voice
 from .connect import Connect
 from .docs import ID, LOCK, ROOT, Refused, Store, read, write
 from .jobs import Notes
@@ -19,11 +19,11 @@ def mother():
     return m and ('ko' if m[0] == 'ko' else 'en')
 CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
-def fixed(path): return path.startswith(('/sound/', '/ref/', '/models/'))   # 이름이 파일마다 달라 내용이 바뀌지 않는다
+def fixed(path): return path.startswith(('/sound/', '/ref/', '/models/', '/ai/'))   # 이름이 파일마다 달라 내용이 바뀌지 않는다
 
 class Studio:
     def __init__(self):
-        self.settings = read(SETTINGS, {}); self.films = {}; self.found, self.checked = {}, 0; self.url, self.quiet, self.build = '', False, ''; self.link = Connect(); self.lang = self.settings.get('lang') or mother()   # 화면과 답의 언어. 모르면 첫 화면이 열릴 때 브라우저를 따른다
+        self.settings = read(SETTINGS, {}); self.films, self.made = {}, {}; self.found, self.checked = {}, 0; self.url, self.quiet, self.build = '', False, ''; self.link = Connect(); self.lang = self.settings.get('lang') or mother()   # 화면과 답의 언어. 모르면 첫 화면이 열릴 때 브라우저를 따른다
         self.pages = Pages(); self.tools = Tools(self.pages, self.film, self.show, self)
     def voice(self):
         """받아쓰기 방식. 키가 있는지만 알려 주고 키는 내보내지 않는다."""
@@ -63,6 +63,10 @@ class Studio:
             if id not in ids: id = ids[0]
             if id not in self.films: s = Store(id); self.films[id] = (s, Notes(s, self.editor, lambda n: peek(self.pages, s, n), lambda ops, label, by: save(self.pages, s, ops, label, by), lambda ops: expand(self.pages, s, ops), lambda: self.lang))
             return self.films[id]
+    def takes(self, store):
+        with LOCK: 
+            if store.film not in self.made: self.made[store.film] = takes.Takes(store)
+            return self.made[store.film]
     def editors(self):
         if time.time() - self.checked > 60: self.found, self.checked = editors.installed(), time.time()
         return self.found
@@ -70,8 +74,8 @@ class Studio:
         f = self.editors(); want = self.settings.get('editor')
         return want if want in f else next(iter(f), None)
     def state(self, id=None):
-        s, n = self.film(id); w = s.all()
-        return dict(**w, cuts=True, home=tilde(ROOT/'films'), id=s.film, films=self.list(), notes=n.all(), history=s.labels(), noteRev=n.rev(), editors=[dict(id=k, label=editors.ALL[k].label) for k in self.editors()], editor=self.editor(), voice=self.voice(), ffmpeg=bool(voice.tool('ffmpeg')), mac=sys.platform == 'darwin')
+        s, n = self.film(id); w = s.all(); k = self.takes(s)
+        return dict(**w, cuts=True, home=tilde(ROOT/'films'), id=s.film, films=self.list(), notes=n.all(), history=s.labels(), noteRev=n.rev(), takes=k.all(), takeRev=k.rev(), editors=[dict(id=k, label=editors.ALL[k].label) for k in self.editors()], editor=self.editor(), voice=self.voice(), ffmpeg=bool(voice.tool('ffmpeg')), mac=sys.platform == 'darwin')
 
 def tilde(p):
     """화면에 보일 짧은 위치."""
@@ -110,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
         self.stream('text/event-stream; charset=utf-8'); mine = S.pages.join(page); told = None
         try:
             while not self.gone():
-                store, notes = S.film(); now = dict(film=store.film, rev=store.rev(), notes=notes.rev(), build=S.build); asks = S.pages.take(mine, 0 if told != now else .25)
+                store, notes = S.film(); now = dict(film=store.film, rev=store.rev(), notes=notes.rev(), takes=S.takes(store).rev(), build=S.build); asks = S.pages.take(mine, 0 if told != now else .25)
                 if asks or told != now: self.wfile.write(f'data: {json.dumps(dict(**now, asks=asks), ensure_ascii=False)}\n\n'.encode()); self.wfile.flush(); told = now
         finally: S.pages.leave(page, mine)
     def do_HEAD(self): self.do_GET()
@@ -130,6 +134,9 @@ class Handler(BaseHTTPRequestHandler):
             if m: s = S.film()[0]; return self.file(media.find(s, m[2]), s.dir/m[1])
             m = re.match(r'^/api/media/([0-9a-f]{12})$', path)
             if m: j = media.JOBS.get(m[1]); return self.send(200, j) if j else self.send(404, dict(error='가져오기가 끊겼습니다. 다시 해 주세요'))
+            m = re.match(r'^/ai/([a-z0-9-]+)/([0-9a-f]{10}(?:\.ref)?\.mp4)$', path)
+            if m: k = S.takes(S.film(m[1])[0]); return self.file(k.media(m[2]), k.dir)
+            if path == '/api/takes': k = S.takes(S.film()[0]); return self.send(200, dict(takeRev=k.rev(), takes=k.all()))
             if path.startswith('/exports/'): return self.file(ROOT/path[1:], ROOT/'exports')
             if path.startswith('/models/'): return self.file(ROOT/'library'/path[1:], ROOT/'library/models')
             if path.startswith('/motions/'): return self.file(ROOT/'library'/path[1:], ROOT/'library/motions')
@@ -224,6 +231,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/connect':   # 설치, 로그인, 로그아웃. 고른 뒤의 상태를 돌려준다
             if d.get('do'): S.link.do(str(d.get('id')), d['do'], d.get('how') or 'plan')
             S.checked = 0; return S.link.state(bool(d.get('fresh')))
+        if path.startswith('/api/take/'):   # AI 영상. 크레딧은 make에서만 나간다
+            k, do = S.takes(store), path[10:]
+            if do == 'account':
+                if d.get('login'): takes.ACCOUNT.login()
+                return takes.ACCOUNT.state(bool(d.get('fresh')))
+            if do == 'quote': return k.quote(d)
+            if do == 'make': return k.make(str(d['id']), d['credits'])
+            if do == 'revise':
+                try: return k.revise(S.editor(), str(d.get('body') or '')[:takes.LIMIT], d.get('wish'), d.get('id'), S.lang)
+                except editors.Failed as e: raise Refused(str(e)) from None
+            return dict(takes=k.act(str(d['id']), do))
         if path == '/api/lang':
             if d['lang'] not in ('ko', 'en'): raise Refused('모르는 언어입니다')
             S.lang = d['lang']; S.set(lang=S.lang); return {}
@@ -287,7 +305,7 @@ def renew():
         time.sleep(1); now = look()
         if now != last: last = now; continue   # 아직 쓰는 중일 수 있으니 한 번 더 본다
         if now[1] == first[1]: S.build = now[0]; continue
-        if now[1] == bad or export.JOBS or any(not j['done'] for j in list(media.JOBS.values())) or any(n.running or not n.q.empty() for _, n in list(S.films.values())): continue   # 내보내기나 AI 작업이 끝난 뒤에
+        if now[1] == bad or export.JOBS or takes.MAKING or any(not j['done'] for j in list(media.JOBS.values())) or any(n.running or not n.q.empty() for _, n in list(S.films.values())): continue   # 내보내기나 AI 작업이 끝난 뒤에
         t = sp.run([sys.executable, '-c', 'import server.app'], cwd=ROOT, capture_output=True, text=True)
         if t.returncode: bad = now[1]; print(told('고친 서버 코드에 오류가 있어 앞의 것으로 계속합니다:', 'The edited server code has an error, so the previous version keeps running:') + '\n' + t.stderr[-600:], flush=True); continue
         print(told('고친 내용을 반영하려고 다시 켭니다', 'Restarting to load the edited code'), flush=True); os.chdir(ROOT); os.execv(sys.executable, [sys.executable, '-m', 'server.app', *[a for a in sys.argv[1:] if a != '--no-open'], '--no-open'])

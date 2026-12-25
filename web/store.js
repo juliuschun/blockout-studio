@@ -55,6 +55,7 @@ export const step = back => serial(async () => {
 /** 화면 밖에서 바뀐 문서를 읽는다. 바뀐 것이 없으면 null, 있으면 알릴 말. */
 export const pull = () => serial(async () => { const s = await call('/api/state'); if (s.history.rev === S.history.rev) return null; const old = S.history, more = s.history.at > old.at; delete s.notes; delete s.noteRev; Object.assign(S, s); return more ? tr`고침: ${s.history.undo}` : tr('되돌림'); });
 export const pullNotes = async () => { const r = await call('/api/notes'); if (r.noteRev === S.noteRev) return false; S.notes = r.notes; S.noteRev = r.noteRev; return true; };
+export const pullTakes = async () => { const r = await call('/api/takes'), old = S.takes ?? []; S.takes = r.takes; S.takeRev = r.takeRev; return old; };
 let noteId = 0;
 const NOAI = tr('체험 페이지에는 AI가 없습니다. Mac에 설치된 버전에서는 Claude나 Codex가 고치고 여기에 답합니다.');
 export async function addNote(n) {

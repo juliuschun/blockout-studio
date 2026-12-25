@@ -81,9 +81,9 @@ export function seen(film, shot, a) {
   const v = new THREE.Vector3();
   return [.05, .35, .65, .95].some(u => { const t = shot.start + (shot.end - shot.start) * u; if (a.show && !a.show.some(([x, y]) => t >= x && t < y)) return false; apply(film.cam, film.camera(t), film.width / film.height); v.set(...film.target(a.id, t)).project(film.cam); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && v.z < 1; });
 }
-export function basicPrompt(film, shot) {
+export function basicPrompt(film, shot, camera = true) {
   const who = film.actors.filter(a => a.asset && a.def.kind !== 'prop' && a.origin === 'scene' && seen(film, shot, a)).map(a => { const w = worn(a.def, a.wear), pics = Object.keys(w.images).length || a.def.refs?.length || w.element; return pics ? `@${tagOf(a.def)}${w.look ? ` (${w.look})` : ''}` : w.look; }).filter(Boolean), st = worn(film.set, film.scene.setWear), place = Object.keys(st.images).length || film.set.refs?.length || st.element ? `Location: @${tagOf(film.set)}${st.look ? ` (${st.look})` : ''}` : st.look;
-  return [place, [...new Set(who)].join('; '), `Camera: ${describe(film, shot)}`, S.film.look].filter(Boolean).join('. ') + '.';
+  return [place, [...new Set(who)].join('; '), camera && `Camera: ${describe(film, shot)}`, S.film.look].filter(Boolean).join('. ') + '.';
 }
 /** 프롬프트를 쓴 뒤에 장면이 바뀐 컷인지. 서버(docs.py)가 값의 지문으로 알려 준다. */
 export const isOld = (scene, shot) => !!S.history.old?.includes(`${scene}/${shot.id}`);
