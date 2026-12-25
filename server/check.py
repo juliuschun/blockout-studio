@@ -1,6 +1,7 @@
 """문서 검사. 통과하지 못한 수정은 저장되지 않는다. AI가 쓴 값도 여기서 걸러진다."""
 import math, re
 
+PARTS = ('hands', 'pose', 'face', 'wear', 'prop', 'place', 'light', 'etc')   # web/details.js와 같아야 한다
 POSES = 'stand sit sit-floor drive ride crouch kneel lie prone crawl fall hands-up arms-crossed point reach phone carry push fight bound'.split()
 STANCES = 'stand run handle guard load shoot follow glide spread tuck hang contest fall roar point proud bent'.split()   # web/engine/athlete.js와 같아야 한다
 AIR = 'dash dart reach hover brace tuck plant spring cock punch kick guard palm blown cast'.split()   # web/engine/flyer.js와 같아야 한다
@@ -36,6 +37,9 @@ class V:
         if x is not None and (not isinstance(x, str) or len(x) > n): self.bad(w, f'{n}자 이하의 글이어야 합니다')
     def one(self, w, x, options):
         if x is not None and x not in options: self.bad(w, f'{", ".join(map(str, options))} 중 하나여야 합니다 (지금 {x!r})')
+    def english(self, w, x):
+        """한글로 적은 글을 옮겨 둔 영문. of는 옮길 때의 글이다."""
+        if x is not None and not (isinstance(x, dict) and set(x) == {'of', 'text'} and all(isinstance(v, str) and len(v) <= 1200 for v in x.values())): self.bad(w, '{of: 원래 글, text: 영문} 모양이어야 합니다')
     def items(self, w, x):
         if x is None: return []
         if not isinstance(x, list) or not all(isinstance(i, dict) for i in x): self.bad(w, '객체 목록이어야 합니다'); return []
@@ -191,6 +195,31 @@ class V:
             self.one(q + '/follow', x.get('follow'), (True, False)); d = x.get('dir')
             if isinstance(d, list) and d and all(v == 0 for v in d): self.bad(q + '/dir', '방향이 필요합니다')
             if x.get('type') == 'bolt': self.target(q + '/to', x.get('to'), names)
+    def wrecks(self, w, xs, breakable):
+        """부서지는 바위와 고리. web/engine/wreck.js가 한 번 계산한다."""
+        self.ids(w, xs); used = set(); total = 0
+        if len(xs) > 60: self.bad(w, '60개까지입니다')
+        for x in xs[:60]:
+            q = f'{w}/{x.get("id")}'; self.num(q + '/t', x.get('t'), 0, 600, True); self.vec(q + '/dir', x.get('dir')); self.color(q + '/color', x.get('color')); F = x.get('float'); total += sum(v for v in (x.get('pieces', 60), x.get('chips', 0)) if isinstance(v, (int, float)))
+            if F is None:
+                self.vec(q + '/at', x.get('at'), True)
+                if x.get('of') not in breakable: self.bad(q + '/of', '바위기둥(rock)이나 고리(ruin)인 물체의 id여야 합니다')
+                elif x['of'] in used: self.bad(q + '/of', '한 물체는 한 번만 부서집니다')
+                used.add(x.get('of'))
+            elif not isinstance(F, dict): self.bad(q + '/float', '{count, at, from, to, size} 모양이어야 합니다')
+            else:
+                self.whole(q + '/float/count', F.get('count'), 1, 300); self.vec(q + '/float/at', F.get('at'), True); self.num(q + '/float/from', F.get('from'), 0, 500, True); self.num(q + '/float/to', F.get('to'), 0, 500, True); s = F.get('size')
+                if not isinstance(s, list) or len(s) != 2: self.bad(q + '/float/size', '[작은, 큰] 숫자 두 개가 필요합니다')
+                else: [self.num(q + '/float/size', v, .02, 30, True) for v in s]
+            for n, lo, hi in (('power', 0, 400), ('radius', .5, 1000), ('life', .1, 12), ('clear', 0, 30), ('lane', 0, 40), ('shake', 0, 20), ('seed', 0, 1e6), ('grain', .1, 30), ('gravity', -60, 20)): self.num(f'{q}/{n}', x.get(n), lo, hi)
+            for n, hi in (('pieces', 160), ('chips', 120), ('top', 6), ('splash', 40)): self.num(f'{q}/{n}', x.get(n), 1 if n in ('pieces', 'top') else 0, hi)
+            c = x.get('cut')
+            if c is not None and (not isinstance(c, list) or len(c) != 2 or not all(isinstance(v, (int, float)) for v in c) or c[0] >= c[1]): self.bad(q + '/cut', '[아래, 위] 높이 두 개가 필요합니다')
+            if x.get('tip') is not None:
+                self.vec(q + '/tip', x['tip'])
+                if c is None: self.bad(q + '/tip', '쓰러뜨리려면 부러지는 높이 cut이 필요합니다')
+            for i, k in enumerate(self.items(q + '/kicks', x.get('kicks'))): p = f'{q}/kicks/{i}'; self.num(p + '/t', k.get('t'), 0, 600, True); self.vec(p + '/at', k.get('at'), True); self.num(p + '/power', k.get('power'), 0, 400); self.num(p + '/radius', k.get('radius'), .5, 1000)
+        if total > 6000: self.bad(w, '조각은 모두 합해 6000개까지입니다')
     def times(self, q, k, last):
         self.num(q + '/t', k.get('t'), 0, 600, True); t = k.get('t')
         if not isinstance(t, (int, float)): return last
@@ -229,6 +258,8 @@ class V:
         for i, k in enumerate(course): last = self.times(f'{w}/course/{i}', k, last); self.vec(f'{w}/course/{i}/pos', k.get('pos'), True); self.one(f'{w}/course/{i}/hard', k.get('hard'), (True, False))
         if len(course) == 1: self.bad(w + '/course', '키가 두 개 이상 필요합니다')
         self.fx(w + '/fx', self.items(w + '/fx', s.get('fx')), spots); self.hits(w + '/hits', self.items(w + '/hits', s.get('hits')), actors, world)
+        solid = {a.get('id') for a in items + actors if any(isinstance(p, dict) and p.get('shape') in ('rock', 'ruin') for p in a.get('parts') or (world['assets'].get(a.get('asset')) or {}).get('parts') or [])}
+        self.wrecks(w + '/wrecks', self.items(w + '/wrecks', s.get('wrecks')), solid)
         for a in actors:
             if a.get('id') == 'course': self.bad(w, 'course는 길의 이름이라 배우에 쓸 수 없습니다')
             if a.get('id') in inset: self.bad(w, f'"{a.get("id")}"은(는) 세트에 이미 있는 이름입니다. overrides로 바꾸세요')
@@ -252,12 +283,17 @@ class V:
                 if isinstance(d, list): self.vec(q + '/direction', d)
                 elif d is not None and d not in ('up', 'forward', 'back', 'left', 'right') and d not in names: self.bad(q + '/direction', 'up/forward/back/left/right, 배우 id, [x,y,z] 중 하나여야 합니다')
             else: self.target(q + '/at', e.get('at'), names); self.num(q + '/radius', e.get('radius'), .1, 100)
+        ds = self.items(w + '/details', s.get('details')); self.ids(w + '/details', ds); people = {a.get('id') for a in actors if (world['assets'].get(a.get('asset')) or {}).get('kind') == 'person'}
+        for x in ds:
+            q = f'{w}/details/{x.get("id")}'; self.num(q + '/t', x.get('t'), 0, 600, True); self.num(q + '/end', x.get('end'), x['t'] if isinstance(x.get('t'), (int, float)) else 0, 600, True); self.text(q + '/text', x.get('text'), 600); self.text(q + '/note', x.get('note'), 600); self.one(q + '/part', x.get('part'), PARTS); self.one(q + '/hide', x.get('hide'), ('arms', 'all'))
+            if x.get('of') is not None and x['of'] not in names: self.bad(q + '/of', '이 씬에 있는 배우의 id여야 합니다')
+            if x.get('hide') and x.get('of') not in (people if x['hide'] == 'arms' else {a.get('id') for a in actors}): self.bad(q + '/hide', 'of가 이 씬에 넣은 배우일 때만 씁니다. arms는 인물만 됩니다')
         shots = self.items(w + '/shots', s.get('shots')); takes = self.items(w + '/takes', s.get('takes')); self.ids(w + '/shots', shots + takes); last = 0
         if not shots: self.bad(w + '/shots', '컷이 하나 이상 필요합니다')
         for n, x in enumerate(shots + takes):   # takes: 같은 장면을 다른 앵글로 찍은 컷. 편집본에서만 쓴다
             q = f'{w}/{"shots" if n < len(shots) else "takes"}/{x.get("id")}'; self.num(q + '/end', x.get('end'), .1, 600, True)
             if n >= len(shots): last = x['start'] if isinstance(x.get('start'), (int, float)) else 0; self.num(q + '/start', x.get('start'), 0, 600, True)
-            self.one(q + '/status', x.get('status'), STATUS); self.one(q + '/figures', x.get('figures'), ('simple', 'detailed', 'core')); self.text(q + '/action', x.get('action'), 600); self.text(q + '/prompt', x.get('prompt'), 4000); self.one(q + '/model', x.get('model'), ('kling-4.0', 'kling-4.5'))
+            self.one(q + '/status', x.get('status'), STATUS); self.one(q + '/figures', x.get('figures'), ('simple', 'detailed', 'core')); self.text(q + '/action', x.get('action'), 600); self.english(q + '/actionEn', x.get('actionEn')); self.text(q + '/prompt', x.get('prompt'), 4000); self.one(q + '/model', x.get('model'), ('kling-4.0', 'kling-4.5'))
             if isinstance(x.get('end'), (int, float)):
                 if x['end'] - last < .1: self.bad(q, '컷 길이가 0.1초보다 짧습니다')
                 last = x['end']
@@ -341,7 +377,7 @@ class V:
         for x in xs: q = f'{w}/lines/{x.get("id")}'; self.num(q + '/t', x.get('t'), 0, 36000, True); self.num(q + '/end', x.get('end'), x['t'] if isinstance(x.get('t'), (int, float)) else 0, 36000, True); self.text(q + '/who', x.get('who'), 80); [self.text(f'{q}/{k}', x.get(k), n) for k, n in (('text', 600), ('voice', 200), ('act', 400))]; self.one(q + '/lang', x.get('lang'), LANGS); self.one(q + '/off', x.get('off'), (True, False))
         for x in xs:
             if x.get('of') is not None and world['assets'].get(x['of'], {}).get('kind') != 'person': self.bad(f'{w}/lines/{x.get("id")}/of', '보관함에 있는 인물의 id여야 합니다')
-        self.one(w + '/callBy', f.get('callBy'), ('image', 'element')); self.one(w + '/figures', f.get('figures'), ('simple', 'detailed', 'core'))
+        self.one(w + '/callBy', f.get('callBy'), ('image', 'element')); self.one(w + '/figures', f.get('figures'), ('simple', 'detailed', 'core')); self.one(w + '/effects', f.get('effects'), ('on', 'off'))
         r = f.get('ref')
         if r is not None:
             if not isinstance(r, dict) or not isinstance(r.get('file'), str) or not MP4.match(r['file']): self.bad(w + '/ref', '가져온 원본 영상이 아닙니다')

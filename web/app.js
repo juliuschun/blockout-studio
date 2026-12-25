@@ -42,15 +42,15 @@ export const inShot = (s, rest) => at(`${s.take ? 'takes' : 'shots'}/${s.id}/${r
 
 // ── 씬 준비. 최근에 본 씬은 남겨 두어 이어 보기가 끊기지 않게 한다.
 const cache = new Map();
-const essence = s => { const { shots, takes, title, ...rest } = s, set = S.sets[s.set], ids = new Set([...(s.actors ?? []), ...(set?.items ?? [])].map(a => a.asset)); return JSON.stringify([rest, shots.at(-1)?.end, set, [...ids].map(i => S.assets[i]), S.film.fps, S.film.width, S.film.height, S.film.figures, [...new Set([...shots, ...(takes ?? [])].map(x => x.figures))].sort()]); };
+const essence = s => { const { shots, takes, title, details, ...rest } = s, bare = (details ?? []).filter(d => d.hide).map(d => [d.of, d.t, d.end, d.hide]), set = S.sets[s.set], ids = new Set([...(s.actors ?? []), ...(set?.items ?? [])].map(a => a.asset)); return JSON.stringify([rest, bare, shots.at(-1)?.end, set, [...ids].map(i => S.assets[i]), S.film.fps, S.film.width, S.film.height, S.film.figures, S.film.effects, [...new Set([...shots, ...(takes ?? [])].map(x => x.figures))].sort()]); };
 export async function prepare(id) {
   const s = S.scenes[id], key = essence(s), hit = cache.get(id);
   if (hit?.key === key) { cache.delete(id); cache.set(id, hit); const f = await hit.film; f.scene = s; f.shots.splice(0, f.shots.length, ...s.shots.map((x, i, a) => wear(id, { ...x, index: i, start: i ? a[i - 1].end : 0 }))); return f; }
   const work = (async () => {
     let baked = null;
-    const has = s.events?.length || JSON.stringify([s.actors, s.overrides, S.sets[s.set]]).includes('"physics"');
+    const has = s.events?.length || s.wrecks?.length || JSON.stringify([s.actors, s.overrides, S.sets[s.set]]).includes('"physics"');
     if (has) { const b = S.demo ? S.baked?.[id] : await call(`/api/bake/${id}`).catch(() => null); if (b?.tracks) baked = { fingerprint: b.fingerprint, tracks: unpack(b.tracks) }; }
-    return compile(s, { sets: S.sets, assets: S.assets, motions: S.motions }, { fps: S.film.fps, width: S.film.width, height: S.film.height, figures: S.film.figures, baked, onBake: b => { if (!S.demo) call('/api/bake', { scene: id, fingerprint: b.fingerprint, tracks: pack(b.tracks) }).catch(() => {}); } });
+    return compile(s, { sets: S.sets, assets: S.assets, motions: S.motions }, { fps: S.film.fps, width: S.film.width, height: S.film.height, figures: S.film.figures, effects: S.film.effects, baked, onBake: b => { if (!S.demo) call('/api/bake', { scene: id, fingerprint: b.fingerprint, tracks: pack(b.tracks) }).catch(() => {}); } });
   })();
   cache.delete(id); cache.set(id, { key, film: work });
   try { const f = await work; for (const s of f.shots) wear(id, s); const mine = cache.get(id); if (mine) mine.done = f; if (hit?.done && hit.done !== A.film) hit.done.dispose(); for (const [k, v] of [...cache]) { if (cache.size <= (A.busy ? 2 : A.cut ? 10 : 4)) break; if (k === id || k === A.scene) continue; cache.delete(k); v.film.then(x => { if (x !== A.film) x.dispose(); }, () => {}); } return f; }

@@ -120,7 +120,7 @@ export function buildFlyer(asset, tint, figures) {
 #include <colorspace_fragment>
 }` }), g, false); star.castShadow = star.receiveShadow = false; star.renderOrder = 6; star.raycast = () => {}; star.userData.fx = true;
   const tip = (o, p) => { const x = G(o); x.position.set(...p); return x; };
-  const rig = { group: g, height: H, flyer: true, pose() {}, spots: { handL: tip(L[0].hand, [0, -.07 * k, 0]), handR: tip(L[1].hand, [0, -.07 * k, 0]), footL: tip(L[0].foot, [.05 * k, -.06 * k, 0]), footR: tip(L[1].foot, [.05 * k, -.06 * k, 0]), kneeL: L[0].shin, kneeR: L[1].shin, head } };
+  const rig = { group: g, height: H, flyer: true, arms: L.map(m => m.arm), pose() {}, spots: { handL: tip(L[0].hand, [0, -.07 * k, 0]), handR: tip(L[1].hand, [0, -.07 * k, 0]), footL: tip(L[0].foot, [.05 * k, -.06 * k, 0]), footR: tip(L[1].foot, [.05 * k, -.06 * k, 0]), kneeL: L[0].shin, kneeR: L[1].shin, head } };
   Object.assign(rig, { chest }); Object.assign(rig.spots, { chest: tip(chest, [0, .36 * k, 0]), belly: tip(chest, [0, .13 * k, 0]), face: tip(head, [0, hr * 1.12, 0]) }); L.forEach((m, i) => { rig.spots['fore' + 'LR'[i]] = tip(m.fore, [0, -.17 * k, 0]); rig.spots['shin' + 'LR'[i]] = tip(m.shin, [0, -.3 * k, 0]); });
   rig.plan = (a, dur, film) => {
     a.joint = jointTrack(a.joints); a.reaches = (a.actions ?? []).filter(x => x.do === 'reach'); a.dur = dur; a.clipsAt = airMotions(a, film.motions); a.hurts = film.hits.filter(h => h.to === a.id); a.strikes = film.hits.filter(h => h.by === a.id);

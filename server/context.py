@@ -38,12 +38,13 @@ def scene(w, sid, moment=None):
     for k in s.get('shots', []):   # 카메라가 보는 대상은 화면 밖이어도 넣는다
         if k['id'] in shots: t = k['camera'].get('target'); ids |= {x for x in (t if isinstance(t, list) else [t]) if isinstance(x, str)}
     ids |= {k['ride'] for x in s.get('actors', []) if x['id'] in ids for k in x.get('keys') or [] if k.get('ride')}
-    out = {k: v for k, v in s.items() if k not in ('actors', 'overrides', 'events', 'shots')}
+    out = {k: v for k, v in s.items() if k not in ('actors', 'overrides', 'events', 'shots', 'details')}
     out['actors'] = [x for x in s.get('actors', []) if x['id'] in ids]
     out['overrides'] = {k: v for k, v in (s.get('overrides') or {}).items() if k.split('#')[0] in ids}
     near = lambda e: a - 1 <= e['t'] <= b + 1 or e.get('target') in ids
     out['events'] = [e for e in s.get('events') or [] if near(e)]
     out['shots'] = [c for c in s['shots'] if c['id'] in shots]
+    if s.get('details'): out['details'] = [d for d in s['details'] if d['t'] <= b + .05 and d['end'] >= a - .05]
     rest = dict(actors=[dict(id=x['id'], asset=x.get('asset')) for x in s.get('actors', []) if x['id'] not in ids], events=[dict(id=e['id'], t=e['t'], type=e['type']) for e in s.get('events') or [] if not near(e)],
         shots=[dict(id=c['id'], end=c['end'], action=c.get('action'), status=c.get('status')) for c in s['shots'] if c['id'] not in shots], overrides=[k for k in s.get('overrides') or {} if k.split('#')[0] not in ids], set=[i['id'] for i in st.get('items', []) if i['id'] not in ids])
     return dict(씬_관련_부분=out, 세트_관련_물건=[i for i in st.get('items', []) if i['id'] in ids], 이름만_적은_나머지={k: v for k, v in rest.items() if v})

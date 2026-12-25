@@ -143,7 +143,7 @@ To choose a model, set `STUDIO_CLAUDE_MODEL` or `STUDIO_CODEX_MODEL` before star
 ## Limits
 
 - Figures are deliberately plain: one color, no face, fingers or clothes, so a video model takes the staging from them and not the look. **Overview > Figures > Detailed** shows uniforms and hair. The output is reference material for a video model, not a finished render.
-- It does not call video models. You upload the exported files yourself.
+- The AI Video screen (press G) sends a shot to Kling through the Higgsfield CLI, which you install and sign in to yourself. It always shows the price first and submits only when you press the button. For other video models, export the files and upload them yourself.
 - External 3D models can be used as GLB props and vehicles, not as rigged characters.
 - There are no dissolves or other transition effects yet.
 - If you plan to distribute a product built on this, check the [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance) first.

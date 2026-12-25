@@ -5,6 +5,7 @@ import { apply, describe } from './engine/camera.js';
 import { S, call } from './store.js';
 import { partsFor } from './sound.js';
 import { linesIn, scriptText } from './script.js';
+import { actionText, detailText, detailsIn } from './details.js';
 import { chosen, inShotAssets, resolve, tagOf, worn } from './refs.js';
 
 const depthMat = new THREE.ShaderMaterial({ uniforms: { near: { value: .6 }, far: { value: 80 } }, side: THREE.DoubleSide,
@@ -79,16 +80,17 @@ export function suggest(film, shot) {
 /** 컷 안에서 한 번이라도 화면에 들어오는지. */
 export function seen(film, shot, a) {
   const v = new THREE.Vector3();
-  return [.05, .35, .65, .95].some(u => { const t = shot.start + (shot.end - shot.start) * u; if (a.show && !a.show.some(([x, y]) => t >= x && t < y)) return false; apply(film.cam, film.camera(t), film.width / film.height); v.set(...film.target(a.id, t)).project(film.cam); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && v.z < 1; });
+  const n = Math.min(24, Math.max(4, Math.ceil((shot.end - shot.start) / .6))); return Array.from({ length: n }, (_, i) => .05 + .9 * i / (n - 1)).some(u => { const t = shot.start + (shot.end - shot.start) * u; if (a.show && !a.show.some(([x, y]) => t >= x && t < y)) return false; apply(film.cam, film.camera(t), film.width / film.height); v.set(...film.target(a.id, t)).project(film.cam); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && v.z < 1; });
 }
-export function basicPrompt(film, shot, camera = true) {
-  const who = film.actors.filter(a => a.asset && a.def.kind !== 'prop' && a.origin === 'scene' && seen(film, shot, a)).map(a => { const w = worn(a.def, a.wear), pics = Object.keys(w.images).length || a.def.refs?.length || w.element; return pics ? `@${tagOf(a.def)}${w.look ? ` (${w.look})` : ''}` : w.look; }).filter(Boolean), st = worn(film.set, film.scene.setWear), place = Object.keys(st.images).length || film.set.refs?.length || st.element ? `Location: @${tagOf(film.set)}${st.look ? ` (${st.look})` : ''}` : st.look;
+/** 장소, 나오는 인물의 외형, 작품의 분위기. shots를 주면 그 컷들에 나오는 인물을 모두 적는다. */
+export function basicPrompt(film, shot, camera = true, shots = [shot]) {
+  const who = film.actors.filter(a => a.asset && a.def.kind !== 'prop' && a.origin === 'scene' && shots.some(s => seen(film, s, a))).map(a => { const w = worn(a.def, a.wear), pics = Object.keys(w.images).length || a.def.refs?.length || w.element; return pics ? `@${tagOf(a.def)}${w.look ? ` (${w.look})` : ''}` : w.look && w.id === 'base' ? `@${tagOf(a.def)}` : w.look; }).filter(Boolean), st = worn(film.set, film.scene.setWear), place = Object.keys(st.images).length || film.set.refs?.length || st.element ? `Location: @${tagOf(film.set)}${st.look ? ` (${st.look})` : ''}` : st.look;
   return [place, [...new Set(who)].join('; '), camera && `Camera: ${describe(film, shot)}`, S.film.look].filter(Boolean).join('. ') + '.';
 }
 /** 프롬프트를 쓴 뒤에 장면이 바뀐 컷인지. 서버(docs.py)가 값의 지문으로 알려 준다. */
 export const isOld = (scene, shot) => !!S.history.old?.includes(`${scene}/${shot.id}`);
 /** 컷에 들어갈 이미지와, 그것과 짝을 맞춘 프롬프트. */
-export function material(film, shot) { const list = inShotAssets(film, shot, seen), picked = chosen(list, shot), m = shot.model ? { model: shot.model, why: tr('직접 고름') } : suggest(film, shot); return { list, picked, m, prompt: resolve([shot.prompt || basicPrompt(film, shot), scriptText(film.scene.id, shot)].filter(Boolean).join(' '), list, picked, { video: m.model === 'kling-4.0' }) }; }
+export function material(film, shot) { const list = inShotAssets(film, shot, seen), picked = chosen(list, shot), m = shot.model ? { model: shot.model, why: tr('직접 고름') } : suggest(film, shot); return { list, picked, m, prompt: resolve([shot.prompt || [basicPrompt(film, shot), actionText(shot)].filter(Boolean).join(' '), scriptText(film.scene.id, shot), detailText(film.scene.id, shot.start, shot.end, m.model === 'kling-4.0')].filter(Boolean).join(' '), list, picked, { video: m.model === 'kling-4.0' }) }; }
 
 /** 컷 하나의 자료 묶음: 클립, 깊이, ID, 첫·끝 프레임, 프롬프트, 참고 이미지, 설명. */
 export async function packageShot(gl, film, shot, options) {
@@ -99,5 +101,5 @@ export async function packageShot(gl, film, shot, options) {
   await put('first.png', { data: still(gl, film, from / fps, film.width, film.height) }); await put('last.png', { data: still(gl, film, (to - 1) / fps, film.width, film.height) });
   const { picked, m, prompt } = material(film, shot); await put('prompt.txt', { text: prompt }); const refs = [];
   for (const [i, p] of picked.entries()) { const name = `ref-${String(i + 1).padStart(2, '0')}-${tagOf(p.x.d)}-${p.slot}.${p.file.split('.').pop()}`; await put(name, { ref: p.file }); refs.push({ image: i + 1, file: name, tag: tagOf(p.x.d), look: p.x.w.id, slot: p.slot }); }
-  await put('info.json', { text: JSON.stringify({ scene: film.scene.id, shot: shot.id, action: shot.action, seconds: +(shot.end - shot.start).toFixed(3), fps, size: [film.width, film.height], model: m.model, reason: m.why, camera: shot.camera, promptBy: shot.prompt ? tr('작성됨') : tr('기본 문장'), promptSource: shot.prompt || basicPrompt(film, shot), promptOld: isOld(film.scene.id, shot), lines: linesIn(film.scene.id, shot).map(x => ({ from: x.from, to: x.to, ...x.l })), video: 'clip.mp4', refs }, null, 1) });
+  await put('info.json', { text: JSON.stringify({ scene: film.scene.id, shot: shot.id, action: shot.action, seconds: +(shot.end - shot.start).toFixed(3), fps, size: [film.width, film.height], model: m.model, reason: m.why, camera: shot.camera, promptBy: shot.prompt ? tr('작성됨') : tr('기본 문장'), promptSource: shot.prompt || basicPrompt(film, shot), promptOld: isOld(film.scene.id, shot), lines: linesIn(film.scene.id, shot).map(x => ({ from: x.from, to: x.to, ...x.l })), details: detailsIn(film.scene.id, shot.start, shot.end), video: 'clip.mp4', refs }, null, 1) });
 }

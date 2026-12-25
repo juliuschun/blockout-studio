@@ -7,9 +7,10 @@ import { icon } from './icons.js';
 import { btn, fold, group, row, sel, two } from './ui.js';
 import { range, renderPanel, run } from './panels.js';
 import { basicPrompt, movie, seen, still } from './export.js';
-import { CALL, MAX, VIDEO, chosen, inShotAssets, resolve } from './refs.js';
-import { beats, optics } from './engine/camera.js';
-import { scriptText } from './script.js';
+import { CALL, MAX, VIDEO, chosen, inShotAssets, resolve, tagOf } from './refs.js';
+import { beats, cast as onScreen, optics } from './engine/camera.js';
+import { linesIn, scriptText } from './script.js';
+import { actionText, detailText, detailsIn, fill, gaps, korean } from './details.js';
 import { connectAI } from './connect.js';
 
 /** 만들 수 있는 모델. server/takes.py의 MODELS와 같아야 한다. 2026-12-25 힉스필드 CLI로 확인. */
@@ -30,17 +31,27 @@ function part() {
 }
 const where = () => `takes/${S.id}`, book = () => { try { return JSON.parse(localStorage.getItem(where())) ?? {}; } catch { return {}; } };
 /** 이 구간에 적어 둔 값. */
-const mine = p => { const v = { model: 'kling4_0', video: true, optics: true, extra: [], ...book()[p.key] }, m = MODELS[v.model] ?? MODELS.kling4_0; return { ...v, size: m.sizes.includes(v.size) ? v.size : m.sizes[0], video: v.video && m.video, m }; };
+const mine = p => { const v = { model: 'kling4_0', video: true, optics: true, details: true, story: true, extra: [], finish: localStorage.getItem(`finish/${S.id}`) || undefined, ...book()[p.key] }, m = MODELS[v.model] ?? MODELS.kling4_0; return { ...v, size: m.sizes.includes(v.size) ? v.size : m.sizes[0], video: v.video && m.video, m }; };
 function keep(p, patch) { const b = book(), v = { ...b[p.key], ...patch }; delete b[p.key]; for (const k in v) if (v[k] === undefined) delete v[k]; b[p.key] = v; localStorage.setItem(where(), JSON.stringify(Object.fromEntries(Object.entries(b).slice(-60)))); quote = null; }
 const change = (p, patch) => { keep(p, patch); renderPanel(); };
 
 // ── 무엇을 보낼지
-/** 장면 값으로 만든 글. 컷이 여럿이면 시각을 붙여 잇는다. */
+/** 장면 값으로 만든 글. 장소와 인물의 외형, 컷마다 일어나는 일, 작품의 분위기. 컷이 여럿이면 시각을 붙여 잇는다. */
 function write(p) {
-  const f = A.film, one = s => [s.prompt || basicPrompt(f, s, false), scriptText(A.scene, s)].filter(Boolean).join(' '); if (p.shots.length === 1) return one(p.shots[0]);
+  const f = A.film, at = s => `Shot ${p.shots.indexOf(s) + 1} (${num(Math.max(s.start, p.from) - p.from)}-${num(Math.min(s.end, p.to) - p.from)} s): `, does = s => actionText(s).replace(/[.\s]+$/, '');
+  if (p.shots.length === 1) { const s = p.shots[0]; return s.prompt || [basicPrompt(f, s, false), does(s) && `${does(s)}.`].filter(Boolean).join(' '); }
   const look = S.film.look, bare = t => look ? t.replace(look, '').replace(/[.\s]+$/, '.') : t;
-  return [...p.shots.map((s, i) => `Shot ${i + 1} (${num(Math.max(s.start, p.from) - p.from)}-${num(Math.min(s.end, p.to) - p.from)} s): ${bare(one(s))}`), look && `${look}.`].filter(Boolean).join('\n');
+  if (p.shots.some(s => s.prompt)) return [...p.shots.map(s => at(s) + bare(s.prompt || [basicPrompt(f, s, false), does(s) && `${does(s)}.`].filter(Boolean).join(' '))), look && `${look}.`].filter(Boolean).join('\n');
+  return [basicPrompt(f, p.shots[0], false, p.shots), ...p.shots.filter(does).map(s => `${at(s)}${does(s)}.`)].join('\n');
 }
+/** 컷을 어떻게 잇는지, 누가 말하는지, 처음부터 끝까지 지킬 것. 글을 직접 고쳐도 늘 지금 장면에서 만든다. */
+function story(p, sec) {
+  const V = p.shots.flatMap(s => onScreen(A.gl, A.film, s, p.from, p.to)), names = x => x.who.map(a => a.asset ? `@${tagOf(a.def)}` : a.id).join(' and '), seenBy = new Set(V.map(names)).size > 1 && `Main subject on screen: ${V.map(x => `${(x.from - p.from).toFixed(1)}-${(x.to - p.from).toFixed(1)}s ${names(x)}`).join('; ')}.`;
+  const cuts = p.shots.slice(1).map(s => `${num(s.start - p.from)}s`), n = p.shots.length, L = linesIn(A.scene, { start: p.from, end: p.to });
+  return [n > 1 ? `${n} shots in ${sec} seconds with hard cuts at ${cuts.join(', ')}.` : `One continuous ${sec} second take with no cuts.`, seenBy, scriptText(A.scene, { start: p.from, end: p.to }), !L.length && 'No one speaks.', 'Every character and vehicle keeps the same identity, design and number from the first frame to the last.'].filter(Boolean).join(' ');
+}
+/** 글에 아직 나오지 않은 인물과 탈것. 글을 직접 고쳐서 빠졌거나, 컷의 프롬프트에 적지 않은 것이다. */
+const absent = (p, body, list) => list.filter(x => ['person', 'vehicle'].includes(x.d.kind) && (x.w.look || x.pics.length) && !body.includes(`@${x.tag}`) && !(x.w.look && body.includes(x.w.look)));
 /** 이 구간에 나오는 인물·배경과 그 그림. */
 function cast(p, v) {
   const all = new Map(); for (const s of p.shots) for (const x of inShotAssets(A.film, s, seen)) if (!all.has(`${x.path}/${x.w.id}`)) all.set(`${x.path}/${x.w.id}`, x);
@@ -51,10 +62,10 @@ function cast(p, v) {
 const framed = v => !v.m.video && v.extra.some(e => e.role !== 'ref');
 function pack(p, v) {
   if (framed(v)) v = { ...v, refs: [], extra: v.extra.filter(e => e.role !== 'ref') };
-  const { list, picked } = cast(p, v), many = p.shots.length > 1, lens = v.optics ? `Camera${many ? ' per shot' : ''}: ${p.shots.map((s, i) => `${many ? `Shot ${i + 1}: ` : ''}${optics(A.gl, A.film, s, p.from, p.to)}${v.video ? '' : `. Framing over time: ${beats(A.gl, A.film, s, p.from, p.to, p.from)}`}`).join('; ')}.` : '', refs = v.extra.filter(e => e.role === 'ref'), body = v.body ?? write(p);
+  const { list, picked } = cast(p, v), many = p.shots.length > 1, lens = v.optics ? `Camera${many ? ' per shot' : ''}: ${p.shots.map((s, i) => `${many ? `Shot ${i + 1}: ` : ''}${optics(A.gl, A.film, s, p.from, p.to)}${v.video ? '' : `. Framing over time: ${beats(A.gl, A.film, s, p.from, p.to, p.from)}`}`).join('; ')}.` : '', refs = v.extra.filter(e => e.role === 'ref'), body = v.body ?? write(p), told = v.story && !/\b(Performance|Dialogue)[^:.]{0,40}:/.test(body) ? story(p, Math.min(v.m.long, v.seconds ?? length(p, v))) : '', more = v.story ? absent(p, body, list) : [], also = more.length ? `Also in the shot: ${more.map(x => `@${x.tag}`).join(', ')}.` : '', notes = v.details ? detailText(A.scene, p.from, p.to, v.video) : '';
   const says = refs.map((e, i) => { const me = CALL.image(picked.length + i + 1), t = e.at != null && e.at !== '' ? ` at about ${num(e.at)} s` : ''; return `${me} shows ${e.note ? `${e.note}${t}` : t ? `the finished look${t}` : 'the finished look and characters'}.`; });
   if (refs.length) says.push('Take the characters, colors, textures and light from these images; they are not frames to cut to.');
-  return { list, picked, body, lens, prompt: [v.video && VIDEO(), ...says, resolve(body, list, picked, { byImage: true }), lens, FINISH[v.finish]?.[1]].filter(Boolean).join(' '), images: [...picked.map(q => ({ file: q.file, key: q.key, role: 'ref' })), ...v.extra] };
+  return { list, picked, body, lens, notes, told, more, prompt: [v.video && VIDEO(), ...says, resolve([body, also, told, notes].filter(Boolean).join(' '), list, picked, { byImage: true }), lens, FINISH[v.finish]?.[1]].filter(Boolean).join(' '), images: [...picked.map(q => ({ file: q.file, key: q.key, role: 'ref' })), ...v.extra] };
 }
 /** 이 탭을 연 채 타임라인에서 구간을 골랐다. */
 export function picked() { scope = 'range'; quote = null; why = ''; seek(A.range[0]); }
@@ -69,11 +80,11 @@ const length = (p, v) => Math.min(v.m.long, Math.max(MIN, Math.round(p.long)));
 // ── 견적과 만들기
 const step = async (name, job) => { working = name; renderPanel(); try { return await job(); } finally { working = null; renderPanel(); } };
 async function ask() {
-  const p = part(), v = mine(p), k = pack(p, v), s = p.shots[0], name = `${crypto.randomUUID().slice(0, 8)}.mp4`, scene = A.scene, clip = p.use === 'cut' ? range(A.film, s) : { film: A.film, from: Math.round(p.from * A.film.fps), to: Math.round(p.to * A.film.fps) };
+  await english(); const p = part(), v = mine(p), k = pack(p, v), s = p.shots[0], name = `${crypto.randomUUID().slice(0, 8)}.mp4`, scene = A.scene, clip = p.use === 'cut' ? range(A.film, s) : { film: A.film, from: Math.round(p.from * A.film.fps), to: Math.round(p.to * A.film.fps) };
   // 소리는 넣지 않는다. 원본 영화의 소리가 붙어 나갈 수 있다
   const again = spare && spare.key === p.key && spare.rev === S.history.rev ? spare.id : null; // 장면이 그대로면 찍어 둔 블로킹을 다시 쓴다
   if (v.video && !again) { let ok = false; await run(async o => { await movie(A.gl, [clip], ['ai', name], { sound: false, stop: o.stop, onProgress: o.onProgress }); ok = true; }, null); if (!ok) return; }
-  const r = await step(tr('자료를 올리고 견적을 받는 중입니다…'), () => call('/api/take/quote', { scene, shots: p.shots.map(x => x.id), from: p.from, to: p.to, body: k.body, prompt: k.prompt, images: k.images, model: v.model, video: v.video && !again ? name : null, reuse: v.video ? again : null, set: { model: v.model, optics: v.optics, finish: v.finish }, resolution: v.size, seconds: Math.min(v.m.long, v.seconds ?? length(p, v)), parent: v.parent, wish: v.wish }));
+  const r = await step(tr('자료를 올리고 견적을 받는 중입니다…'), () => call('/api/take/quote', { scene, shots: p.shots.map(x => x.id), from: p.from, to: p.to, body: k.body, prompt: k.prompt, images: k.images, model: v.model, video: v.video && !again ? name : null, reuse: v.video ? again : null, set: { model: v.model, optics: v.optics, details: v.details, story: v.story, finish: v.finish }, resolution: v.size, seconds: Math.min(v.m.long, v.seconds ?? length(p, v)), parent: v.parent, wish: v.wish }));
   if (v.video) spare = { key: p.key, rev: S.history.rev, id: r.id }; account = r.account; if (part().key === p.key) { quote = { ...r, key: p.key }; renderPanel(); $('take-go')?.scrollIntoView({ block: 'nearest' }); }
 }
 async function make() {
@@ -83,18 +94,24 @@ async function make() {
 const look = async fresh => { account = await call('/api/take/account', { fresh }); if (A.tab === '영상') renderPanel(); };
 const login = async () => { account = await call('/api/take/account', { login: true }); renderPanel(); clearInterval(timer); let n = 0; timer = setInterval(async () => { await look(true).catch(() => {}); if (account?.signed || !account?.busy || ++n > 200) clearInterval(timer); }, 3000); };
 
+/** 프롬프트에 들어갈 글이 한글이면 AI가 영문으로 옮겨 장면에 적는다. AI가 없으면 그대로 둔다. */
+async function english(force) {
+  const p = part(), v = mine(p), n = v.story || v.details ? gaps(v.body === undefined ? p.shots : [], p.from, p.to).length : 0; if (!n || (!S.editors.length && !force)) return;
+  if (!S.editors.length) return connectAI(); const key = p.key; await step(tr`한글로 적힌 글 ${n}개를 AI가 영문으로 옮기는 중입니다…`, () => fill(v.body === undefined ? p.shots : [], p.from, p.to)); if (part().key !== key) throw new Error(tr('그사이 다른 구간을 골랐습니다. 다시 눌러 주세요'));
+}
+
 // ── 고쳐 달라고 하기
 /** AI가 글을 고쳐 칸에 넣는다. 만들지는 않는다. t를 주면 그 영상을 보고 고친다. */
 async function revise(text, t) {
   if (t) await load(t); const p = part(), v = mine(p), body = v.body ?? write(p), id = t?.id ?? v.parent;
   const r = await step(tr('AI가 프롬프트를 고치는 중입니다…'), () => call('/api/take/revise', { body, wish: text, id: S.takes?.some(x => x.id === id && x.status === 'done') ? id : null }));
-  keep(p, { body: r.body, wish: text, was: body }); wish = ''; why = `${r.by}: ${r.reply}`; renderPanel();
+  keep(p, { body: r.body, base: v.base ?? write(p), wish: text, was: body }); wish = ''; why = `${r.by}: ${r.reply}`; renderPanel();
 }
 /** 만들 때 쓴 값을 그대로 칸에 불러온다. */
 async function load(t) {
   if (!S.scenes[t.scene]) throw new Error(tr('이 영상을 만든 씬이 지워졌습니다')); if (A.cut || A.board) await setMode('scene'); await open(t.scene, t.from);
   const s = A.film.shots.find(x => Math.abs(x.start - t.from) < .02 && Math.abs(x.end - t.to) < .02); if (t.from < .02 && Math.abs(t.to - A.film.duration) < .02 && !s) scope = 'scene'; else if (s) { scope = 'cut'; seek(s.start); } else { scope = 'range'; setRange([t.from, Math.min(t.to, A.film.duration)], true); }
-  A.tab = '영상'; keep(part(), { body: t.body, model: t.model, optics: t.set?.optics ?? false, finish: t.set?.finish, size: t.resolution, seconds: t.seconds, video: t.video, refs: t.images.filter(i => i.key).map(i => i.key), extra: t.images.filter(i => !i.key), parent: t.id, wish: undefined }); why = ''; renderPanel();
+  A.tab = '영상'; keep(part(), { body: t.body, model: t.model, optics: t.set?.optics ?? false, details: t.set?.details ?? false, story: t.set?.story ?? false, finish: t.set?.finish, size: t.resolution, seconds: t.seconds, video: t.video, refs: t.images.filter(i => i.key).map(i => i.key), extra: t.images.filter(i => !i.key), parent: t.id, wish: undefined }); why = ''; renderPanel();
 }
 
 // ── 화면
@@ -112,6 +129,20 @@ function images(p, v, k) {
     pics.length > 0 && h('p', {}, tr('인물·소품 탭에 넣어 둔 그림입니다. 눌러서 빼거나 넣습니다.')),
     pics.length > 0 && h('div', { class: 'slots' }, ...pics.map(q => h('div', { class: 'slot-img' }, h('button', { class: 'full', 'aria-pressed': on.has(q.key), style: `background-image:url(/refs/${q.file})`, 'aria-label': `${called(q.x.d.name) ?? q.x.d.id} ${q.label}`, onclick: () => { if (!on.has(q.key) && k.images.length >= MAX) return toast(tr`이미지는 ${MAX}장까지입니다. 하나를 먼저 빼 주세요`, true); change(p, { refs: on.has(q.key) ? [...on].filter(x => x !== q.key) : [...on, q.key] }); } }, on.has(q.key) && h('b', {}, k.picked.findIndex(x => x.key === q.key) + 1)), h('span', {}, called(q.x.d.name) ?? q.x.d.id)))));
 }
+/** 프롬프트에 저절로 들어가는 것과 비어 있는 것. 누르면 고치는 곳으로 간다. */
+function contents(p, v, k) {
+  const go = (tab, act) => () => { act?.(); A.tab = tab; renderPanel(); }, L = linesIn(A.scene, { start: p.from, end: p.to }), D = detailsIn(A.scene, p.from, p.to), people = k.list.filter(x => ['person', 'vehicle'].includes(x.d.kind)), plain = people.filter(x => !x.w.look && !x.pics.length), G = gaps(v.body === undefined ? p.shots : [], p.from, p.to), blank = v.body === undefined ? p.shots.filter(s => !s.prompt && !s.action?.trim()) : [];
+  const row1 = (ok, name, note, f) => h('button', { class: 'item have', onclick: guard(f) }, h('i', { class: ok ? 'on' : '', 'aria-label': ok ? tr('들어감') : tr('비어 있음') }, ok ? '✓' : '–'), name, h('small', {}, note));
+  return group(tr('저절로 들어가는 것'), h('div', { class: 'list' },
+      row1(!blank.length, tr('일어나는 일'), blank.length ? tr`컷 ${blank.length}개가 비어 있음` : v.body !== undefined ? tr('위에 직접 고친 글') : tr`컷 ${p.shots.length}개`, go('장면', () => blank[0] && seek(blank[0].start))),
+      row1(people.length && !plain.length, tr('인물과 차의 외형'), plain.length ? tr`외형 없음: ${plain.map(x => called(x.d.name) ?? x.d.id).join(', ')}` : people.length ? tr`${people.length}개` : tr('나오는 인물 없음'), go('물체', () => { if (plain[0]) A.pick = A.film.actors.find(a => a.asset === plain[0].d.id)?.id ?? A.pick; })),
+      row1(v.story && L.length, tr('대사와 연기'), L.length ? tr`${L.length}줄` : tr('없음. 말하지 않는 장면으로 적습니다'), go('장면')),
+      row1(v.details && D.length, tr('손, 자세, 소품의 디테일'), D.length ? tr`${D.length}개` : tr('없음'), go('장면')),
+      row1(v.optics, tr('카메라와 렌즈'), v.optics ? tr('블로킹에서 읽음') : tr('꺼 둠'), go('카메라')),
+      row1(v.finish, tr('마감'), v.finish ? FINISH[v.finish][0] : tr('아래에서 고르기'), () => document.querySelector('#take-finish')?.scrollIntoView({ block: 'center' }))),
+    G.length > 0 && h('p', { class: 'warn' }, S.editors.length ? tr`한글로 적힌 글이 ${G.length}개 있습니다. 견적을 볼 때 AI가 영문으로 옮겨 넣습니다.` : tr`한글로 적힌 글이 ${G.length}개 있습니다. 영문이어야 모델이 잘 알아듣습니다.`), G.length > 0 && row(btn([icon('spark'), tr('지금 영문으로 옮기기')], () => english(true), { disabled: !!working })),
+    fold('auto', tr('넣을 것 고르기'), ...[['story', tr('대사, 연기, 컷 나눔')], ['details', tr('손, 자세, 소품의 디테일')], ['optics', tr('카메라와 렌즈')]].map(([key, name]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: v[key], onchange: e => change(p, { [key]: e.target.checked }) }), name)), h('p', {}, tr('카메라는 렌즈, 화각, 거리, 높이, 움직임, 초점 깊이를 숫자로 적습니다. 장면을 고치면 모두 저절로 바뀝니다.')), k.lens && h('p', { class: 'final' }, k.lens), k.notes && h('p', { class: 'final' }, k.notes)));
+}
 function gate() {
   if (!account) return [h('p', {}, tr('힉스필드 연결을 확인하고 있습니다…'))];
   if (!account.installed) return [h('p', { class: 'warn' }, tr('힉스필드 CLI가 아직 없습니다. 터미널에서 아래 명령으로 설치한 뒤 다시 확인해 주세요.')), h('code', {}, 'npm install -g @higgsfield/cli'), row(btn(tr('다시 확인'), () => look(true)))];
@@ -128,14 +159,16 @@ export function takesTab() {
     group(tr('어느 구간을 만들까요?'), h('div', { class: 'list' }, pick('cut', shotName(s), tr`${(s.end - s.start).toFixed(1)}초`), pick('range', tr('고른 구간'), A.range ? tr`${A.range[0].toFixed(1)}~${A.range[1].toFixed(1)}초` : tr('타임라인의 컷 띠를 끌어서'), !A.range), pick('scene', tr('이 씬'), tr`${A.film.duration.toFixed(1)}초 · 컷 ${A.film.shots.length}개`)),
       (short || over) && h('p', { class: 'warn' }, short ? tr`블로킹 영상은 ${MIN}초부터 넣을 수 있습니다. 타임라인의 컷 띠를 끌어 ${MIN}초 넘게 고르거나, 아래에서 블로킹 따라가기를 꺼 주세요.` : tr`한 번에 ${v.m.long}초까지입니다. 구간을 나눠 주세요.`)),
     group(tr('프롬프트 (영문)'), v.parent && S.takes?.some(t => t.id === v.parent) && h('p', {}, tr`${label(S.takes.find(t => t.id === v.parent))}에서 이어서 고치는 중`), why && h('p', { class: 'warn' }, why),
-      h('textarea', { value: k.body, 'aria-label': tr('AI 영상 프롬프트'), style: 'min-height:170px', oninput: e => { keep(p, { body: e.target.value }); const g = $('take-go'); if (g) g.hidden = true; }, onchange: e => change(p, { body: e.target.value.trim() || undefined }) }),
-      /[가-힣]/.test(k.body.replace(/["“][^"”]*["”]/g, '')) && h('p', { class: 'warn' }, tr('대사가 아닌 곳에 한글이 있습니다. 영문이면 모델이 더 잘 알아듣습니다.')), /[가-힣]/.test(k.body.replace(/["“][^"”]*["”]/g, '')) && S.editors.length > 0 && row(btn([icon('spark'), tr('AI로 영문으로 바꾸기')], () => revise('따옴표 안의 대사는 그대로 두고, 나머지 한글을 모두 뜻이 같은 영문으로 바꿔 줘. 다른 문장은 바꾸지 마.'), { disabled: !!working })),
-      row(v.was && btn([icon('undo'), tr('고치기 전으로')], () => { why = ''; change(p, { body: v.was, was: undefined, wish: undefined }); }), v.body !== undefined && btn(tr('장면 값으로 다시 쓰기'), () => { why = ''; change(p, { body: undefined, was: undefined, wish: undefined }); }, { class: 'ghost' })),
+      h('textarea', { value: k.body, 'aria-label': tr('AI 영상 프롬프트'), style: 'min-height:170px', oninput: e => { keep(p, { body: e.target.value, base: v.base ?? write(p) }); const g = $('take-go'); if (g) g.hidden = true; }, onchange: e => change(p, e.target.value.trim() ? { body: e.target.value.trim(), base: v.base ?? write(p) } : { body: undefined, base: undefined }) }),
+      v.body !== undefined && v.base !== undefined && v.base !== write(p) && h('p', { class: 'warn' }, tr('글을 고친 뒤에 장면이 바뀌었습니다. 새 장면에 맞추려면 "장면 값으로 다시 쓰기"를 눌러 주세요.')),
+      korean(k.body) && h('p', { class: 'warn' }, tr('대사가 아닌 곳에 한글이 있습니다. 영문이면 모델이 더 잘 알아듣습니다.')), korean(k.body) && S.editors.length > 0 && row(btn([icon('spark'), tr('AI로 영문으로 바꾸기')], () => revise('따옴표 안의 대사는 그대로 두고, 나머지 한글을 모두 뜻이 같은 영문으로 바꿔 줘. 다른 문장은 바꾸지 마.'), { disabled: !!working })),
+      row(v.was && btn([icon('undo'), tr('고치기 전으로')], () => { why = ''; change(p, { body: v.was, was: undefined, wish: undefined }); }), v.body !== undefined && btn(tr('장면 값으로 다시 쓰기'), () => { why = ''; change(p, { body: undefined, base: undefined, was: undefined, wish: undefined }); }, { class: 'ghost' })),
       h('input', { value: wish, placeholder: tr('고칠 점을 말로. 예: 귀를 더 크게, 먼지를 더 많이'), 'aria-label': tr('고칠 점'), oninput: e => { wish = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) guard(revise)(wish); } }), row(btn([icon('spark'), tr('AI가 고치기')], () => S.editors.length ? revise(wish) : connectAI(), { disabled: !!working })),
       fold('sent', tr('실제로 나갈 글 전체'), h('p', { class: 'final' }, k.prompt))),
+    contents(p, v, k),
     images(p, v, k),
-    group(tr('촬영과 마감'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: v.optics, onchange: e => change(p, { optics: e.target.checked }) }), tr('카메라 값을 글로 넣기')), h('p', {}, tr('블로킹 카메라의 렌즈, 화각, 거리, 높이, 움직임, 초점 깊이를 숫자로 적어 보냅니다. 카메라를 고치면 저절로 바뀝니다.')), k.lens && fold('lens', tr('들어갈 카메라 값'), h('p', { class: 'final' }, k.lens)),
-      two(tr('마감'), sel({ '': tr('정하지 않음'), ...Object.fromEntries(Object.entries(FINISH).map(([i, x]) => [i, x[0]])) }, v.finish ?? '', x => change(p, { finish: x || undefined }), tr('마감')))),
+    h('div', { id: 'take-finish' }, group(null,
+      two(tr('마감'), sel({ '': tr('정하지 않음'), ...Object.fromEntries(Object.entries(FINISH).map(([i, x]) => [i, x[0]])) }, v.finish ?? '', x => { localStorage.setItem(`finish/${S.id}`, x); change(p, { finish: x }); }, tr('마감'))))),
     group(tr('모델과 화질'), h('div', { class: 'list' }, ...Object.entries(MODELS).map(([id, m]) => h('button', { class: 'big', 'aria-pressed': v.model === id, onclick: () => change(p, { model: id, size: undefined, seconds: undefined }) }, h('b', {}, m.name), h('small', {}, m.about)))), v.m.video && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: v.video, onchange: e => change(p, { video: e.target.checked }) }), tr('블로킹의 카메라와 움직임 따라가기')), !v.m.video && h('p', {}, tr('대신 블로킹에 적힌 카메라를 시각마다 글로 옮겨 보냅니다. 구도를 더 단단히 잡으려면 아래 두 구도대로 그린 완성 그림을 첫 화면과 끝 화면에 넣어 주세요.')), !v.m.video && row(btn([icon('camera'), tr('첫·끝 구도 그림으로 저장')], () => guides(p))), v.m.video && !v.video && h('p', {}, tr('글과 그림만으로 만듭니다. 손이나 표정이 주인공인 짧은 컷에 어울립니다.')),
       two(tr('화질'), sel(Object.fromEntries(v.m.sizes.map((x, i) => [x, i ? x : tr`${x} (시험용)`])), v.size, x => change(p, { size: x }), tr('화질'))), two(tr('길이'), sel(Object.fromEntries(Array.from({ length: v.m.long - MIN + 1 }, (_, i) => [i + MIN, tr`${i + MIN}초`])), sec, x => change(p, { seconds: +x }), tr('길이')))),
     group(null, ...(shut ?? [working ? h('p', { role: 'status' }, working) : q ? h('div', { id: 'take-go', class: 'group' }, h('div', { class: 'price' }, h('b', {}, tr`${q.credits}크레딧`), left != null && h('small', {}, tr`잔액 ${account.credits} → ${num(left)}`)), poor && h('p', { class: 'warn' }, tr('크레딧이 모자랍니다.')), btn([icon('spark'), tr`${q.credits}크레딧 쓰고 만들기`], make, { class: 'main wide-btn', disabled: poor }), h('p', {}, tr`${v.m.name} · ${v.size} · ${sec}초. 누르면 크레딧이 나가고 되돌릴 수 없습니다.`), q.others?.length > 0 && h('div', { class: 'list' }, h('p', {}, tr('같은 길이를 다르게 만들면')), ...q.others.map(o => h('button', { class: 'item', onclick: guard(async () => { change(p, { model: o.model, size: o.size }); await ask(); }) }, `${MODELS[o.model].name} · ${o.size}`, h('small', {}, tr`${o.credits}크레딧`)))))

@@ -19,6 +19,7 @@ import { basicPrompt, isOld, material, movie, packageShot, suggest } from './exp
 import { MAX, assetList, setCard } from './refs.js';
 import { connectAI } from './connect.js';
 import { filmScript, shotScript } from './script.js';
+import { shotDetails } from './details.js';
 import { takesTab } from './takes.js';
 
 /** 지금 하는 일에 필요한 탭만 보여 준다. 맨 앞이 기본이다. */
@@ -46,6 +47,7 @@ function filmTab() {
     group(null, h('input', { class: 'title', value: f.title, 'aria-label': tr('작품 제목'), onchange: e => save([{ op: 'set', path: 'film/title', value: e.target.value }], tr('작품 제목')) }), h('div', { class: 'meter', role: 'img', 'aria-label': tr`컷 ${shots.length}개 중 ${sure}개 확정` }, h('i', { style: `width:${sure / shots.length * 100}%` })), h('p', {}, tr`컷 ${shots.length}개 중 ${sure}개 확정 · ${total >= 60 ? tr`${Math.floor(total / 60)}분 ` : ''}${Math.round(total % 60)}초`)),
     fold('assets', tr('영상 모델에 줄 인물·배경 이미지'), h('p', {}, tr('이 작품에 나오는 것입니다. 누르면 이미지와 이름표를 고칩니다.')), ...assetList()),
     group(tr('인물 모습'), h('div', { class: 'seg', role: 'group', 'aria-label': tr('인물 모습') }, btn(tr('단순하게'), () => save([{ op: 'remove', path: 'film/figures' }], tr('인물 모습')), { 'aria-pressed': !['detailed', 'core'].includes(f.figures) }), (f.figures === 'core' || S.scenes[A.scene].actors?.some(a => S.assets[a.asset]?.body === 'flyer')) && btn(tr('팔다리 없이'), () => save([{ op: 'set', path: 'film/figures', value: 'core' }], tr('인물 모습')), { 'aria-pressed': f.figures === 'core', title: tr('하늘을 나는 인물을 몸통과 머리만 그립니다. 가슴의 밝은 점이 앞입니다.') }), btn(tr('자세하게'), () => save([{ op: 'set', path: 'film/figures', value: 'detailed' }], tr('인물 모습')), { 'aria-pressed': f.figures === 'detailed' })), h('p', {}, tr('단순하게는 크기, 자세, 방향, 색만 남깁니다. 영상 모델이 블로킹 인물의 얼굴이나 손을 따라 그리지 않게 합니다. 동작과 카메라는 그대로입니다.'))),
+    (order().some(id => S.scenes[id].fx?.length || S.scenes[id].hits?.length || S.scenes[id].wrecks?.length) || f.effects) && group(tr('빛과 연기 효과'), h('div', { class: 'seg', role: 'group', 'aria-label': tr('빛과 연기 효과') }, btn(tr('켜기'), () => save([{ op: 'remove', path: 'film/effects' }], tr('빛과 연기 효과')), { 'aria-pressed': f.effects !== 'off' }), btn(tr('끄기'), () => save([{ op: 'set', path: 'film/effects', value: 'off' }], tr('빛과 연기 효과')), { 'aria-pressed': f.effects === 'off' })), h('p', {}, tr('끄면 불빛, 고리, 연기만 사라집니다. 부서지는 돌과 물기둥, 카메라 흔들림은 남습니다. 영상 모델이 효과를 그대로 베낄 때 끕니다.'))),
     filmScript(),
     !S.demo && fold('place', tr('저장 위치'), h('p', {}, tr('고칠 때마다 자동으로 저장됩니다.')), h('code', {}, `${S.home}/${S.id}`), S.mac && row(btn([icon('folder'), tr('작품 폴더')], () => call('/api/reveal', { where: 'film', id: S.id })), btn([icon('export'), tr('내보낸 영상')], () => call('/api/reveal', {})))),
     aboutScene(), group(null, row(btn(tr('이 씬 열기'), () => enter(A.scene), { class: 'main' }), btn([icon('copy'), tr('복제')], () => newScene(seq.id, A.scene)), btn([icon('up'), tr('앞으로')], () => nudge(A.scene, -1)), btn([icon('down'), tr('뒤로')], () => nudge(A.scene, 1)), order().length > 1 && btn(tr('지우기'), () => dropScene(A.scene), { class: 'del' }))),
@@ -65,7 +67,7 @@ function sceneTab() {
     group(tr`${s.index + 1}번 컷`, h('textarea', { value: s.action ?? '', 'aria-label': tr('컷 내용'), placeholder: tr('이 컷에서 일어나는 일'), onchange: e => save([{ op: 'set', path: at(`shots/${s.id}/action`), value: e.target.value }], tr('컷 내용')) }),
       row(h('div', { class: 'seg full', role: 'group', 'aria-label': tr('컷 상태') }, ...Object.entries(STATUS).map(([v, t]) => btn(t, () => save([{ op: 'set', path: at(`shots/${s.id}/status`), value: v }], tr`컷 ${t}`), { 'aria-pressed': (s.status ?? 'draft') === v })))), s.status === 'locked' && h('p', {}, tr('확정한 컷은 AI도 고치지 않습니다.')), shotLook(s, sc),
       row(btn([icon('split'), tr`${A.t.toFixed(1)}초에서 나누기`], splitShot), A.film.shots.length > 1 && btn(tr('컷 지우기'), () => save([{ op: 'remove', path: at(`shots/${s.id}`) }], tr('컷 지우기')), { class: 'del' }))),
-    shotScript(s), aboutScene(), S.scenes[A.scene].set !== 'empty' && fold('setrefs', tr`배경 참고 이미지: ${called(A.film.set.name) ?? ''}`, setCard()),
+    shotScript(s), shotDetails(s), aboutScene(), S.scenes[A.scene].set !== 'empty' && fold('setrefs', tr`배경 참고 이미지: ${called(A.film.set.name) ?? ''}`, setCard()),
   ];
 }
 function aboutScene() {

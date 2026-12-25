@@ -8,7 +8,8 @@ import { load, withMotions } from './motion.js';
 import { bake, fingerprint } from './physics.js';
 import { solve, apply } from './camera.js';
 import { buildCourse, flyTrack } from './flight.js';
-import { buildFx, buildRush, skyDome, SUN, waterMaterial } from './sky.js';
+import { buildFx, buildRush, plainFx, skyDome, SUN, waterMaterial } from './sky.js';
+import { buildWrecks } from './wreck.js';
 import { buildWarp, settle, sparks } from './duel.js';
 import { buildBall, drawBall, planBall } from './ball.js';
 
@@ -63,10 +64,10 @@ export function cast(scene, lib) {
   return { set, actors: out };
 }
 
-export async function compile(scene, lib, { fps = 24, width = 1280, height = 720, baked = null, onBake = null, figures } = {}) {
+export async function compile(scene, lib, { fps = 24, width = 1280, height = 720, baked = null, onBake = null, figures, effects: glow } = {}) {
   const { set, actors } = cast(scene, lib), shots = (scene.shots ?? []).map((s, i, a) => ({ ...s, index: i, start: i ? a[i - 1].end : 0 }));
   const duration = shots.at(-1)?.end ?? scene.duration ?? 5;
-  const f = { scene, set, fps, width, height, shots, duration, frames: Math.max(1, Math.round(duration * fps)), events: scene.events ?? [], gravity: scene.gravity,
+  const f = { scene, set, fps, width, height, shots, duration, frames: Math.max(1, Math.round(duration * fps)), events: scene.events ?? [], gravity: scene.gravity, wrecks: scene.wrecks ?? [],
     ground: { y: set.ground?.y === undefined ? 0 : set.ground.y, color: set.ground?.color ?? '#8f8f8f' }, actors, byId: new Map(actors.map(a => [a.id, a])) };
 
   await loadModels(actors.map(a => a.def));
@@ -76,7 +77,7 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   for (const a of actors) { a.track = a.fly?.length ? flyTrack(a, f.course, duration) : keyTrack(a, duration); if (a.def.kind === 'person' && !['athlete', 'flyer'].includes(a.def.body)) withMotions(a, lib.motions, duration); a.rides = a.keys?.some(k => k.ride); }
 
   // 물리: 저장된 계산 결과의 지문이 같으면 그대로 쓰고, 아니면 한 번 계산한다.
-  f.physical = actors.some(a => a.physics); f.fingerprint = f.physical ? fingerprint(f) : null; f.baked = null;
+  f.physical = actors.some(a => a.physics) || f.wrecks.length > 0; f.fingerprint = f.physical ? fingerprint(f) : null; f.baked = null;
   if (f.physical) {
     if (baked?.fingerprint === f.fingerprint) f.baked = baked;
     else { const t0 = performance.now(); f.baked = { fingerprint: f.fingerprint, tracks: await bake(f) }; f.bakeMs = performance.now() - t0; onBake?.(f.baked); }
@@ -145,7 +146,8 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
   f.foeOf = (a, t) => { const T = f.byId.get(a.foe)?.flight; return T ? (T.plain ?? T.pos)(t) : null; }; for (const a of actors) if (a.fly) a.flight = a.track;
   f.stance = (a, t) => { a.group.position.set(...a.track.pos(t)); a.group.quaternion.identity(); return a.rig.stance(a, t, { film: f, look: [0, 0], foe: f.foeOf(a, t) }); };
   if (f.hits.length) { settle(f, f.hits); for (const id of new Set(f.hits.flatMap(h => [h.by, h.to]))) { const a = f.byId.get(id), T = a.flight = a.track; a.track = { ...T, pos: t => T.pos(f.warp(t)), speed: t => T.speed(f.warp(t)), frame: t => T.frame(f.warp(t)), yaw: t => T.yaw(f.warp(t)) }; } }
-  const effects = buildFx(f, [...(scene.fx ?? []), ...sparks(f.hits)]), rush = scene.course || scene.fx ? buildRush(f) : null;
+  const wrecks = f.wrecks.length ? buildWrecks(f) : null, list = [...(scene.fx ?? []), ...sparks(f.hits), ...(wrecks?.fx() ?? [])]; f.wreckage = wrecks;
+  const effects = buildFx(f, glow === 'off' ? plainFx(list) : list), rush = glow !== 'off' && (scene.course || scene.fx) ? buildRush(f) : null;
   const balls = actors.filter(a => a.play);
   const handsOf = (a, t) => {
     const out = [null, null]; for (const b of balls) b.play.hands(a, t).forEach((h, i) => { if (h && h.w > (out[i]?.w ?? 0)) out[i] = h; });
@@ -153,12 +155,20 @@ export async function compile(scene, lib, { fps = 24, width = 1280, height = 720
     return out;
   };
 
+  // 디테일을 글로만 적기로 한 것은 그동안 그리지 않는다. 틀린 손이나 불꽃 도형을 영상 모델이 따라 하지 않게 한다. all은 배우를 통째로, arms는 팔만
+  const omit = kind => (scene.details ?? []).filter(d => d.hide === kind), cut = { all: omit('all'), arms: omit('arms') }, off = (kind, id, t) => cut[kind].some(d => d.of === id && t >= d.t - 1e-6 && t < d.end - 1e-6);
+
   f.poseWorld = t => {
     if (looks.length > 1) for (const a of actors) wear(a, f.shotOf(t).figures ?? usual);
+    for (const { of } of cut.arms) for (const o of f.byId.get(of)?.rig?.arms ?? []) o.visible = !off('arms', of, t);
+    for (const { of } of cut.all) { const a = f.byId.get(of); if (a) a.group.visible = true; }
     SUN.value.copy(sunDir); effects.draw(t); if (f.water) f.water.uniforms.t.value = t;
     if (rush) { const s = f.shotOf(t), e = f.camera(t).eye, b = f.camera(Math.max(s.start, t - .02)).eye, c = f.camera(Math.max(s.start, t - .02) + .02).eye; rush(s.camera?.rush ?? 0, e, sub(c, b).map(v => v / .02)); }
+    wrecks?.draw(t, f.cam.position);
     for (const a of actors) {
+      if (a.broken !== undefined && !(a.group.visible = t < a.broken - 1e-6)) continue;
       if (a.show) { a.group.visible = a.show.some(([from, to]) => t >= from - 1e-6 && t < to - 1e-6); if (!a.group.visible) continue; }
+      if (cut.all.length && off('all', a.id, t)) { a.group.visible = false; continue; }
       const p = f.at(a, t); a.group.position.set(...p.pos); a.group.quaternion.copy(p.quat);
       if (a.play) { drawBall(a, t); continue; }
       if (a.rig) {

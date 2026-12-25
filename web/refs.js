@@ -36,7 +36,7 @@ export function chosen(list, shot, byImage) {
   const all = list.flatMap(x => (!byImage && S.film.callBy === 'element' && x.w.element ? [] : x.pics).map(p => ({ ...p, x }))); if (shot.refs) return shot.refs.map(k => all.find(p => p.key === k)).filter(Boolean).slice(0, MAX);
   const out = []; for (let i = 0; out.length < MAX && list.some(x => x.pics[i]); i++) for (const x of list) { const p = all.find(p => p.x === x && p === all.filter(q => q.x === x)[i]); if (p && out.length < MAX) out.push(p); } return list.flatMap(x => out.filter(p => p.x === x));
 }
-export const VIDEO = () => `Use ${CALL.video(1)} only for blocking, camera movement and timing, not for its look. Its plain single-color figures are placeholders: do not copy their smooth bodies, blank heads or stub hands.`;
+export const VIDEO = () => `Use ${CALL.video(1)} only for blocking, camera movement and timing, not for its look. Its plain single-color figures are placeholders: do not copy their smooth bodies, blank heads or stub hands, and do not take the colors of its props or its blob-shaped fire and smoke.`;
 /** @이름표를 실제로 들어가는 자료의 이름으로 바꾸고, 맨 앞에 무엇이 무엇인지 적는다. */
 export function resolve(prompt, list, picked, { video = false, byImage = false } = {}) {
   const say = new Map(), head = []; list.forEach(x => { const n = picked.map((p, i) => p.x === x ? [i + 1, p] : null).filter(Boolean); if (!byImage && S.film.callBy === 'element' && x.w.element) say.set(x.tag, CALL.element(x.w.element)); else if (n.length) { say.set(x.tag, CALL.image(n[0][0])); head.push(`${n.map(([i, p]) => `${CALL.image(i)} is ${ROLE[p.slot]}`).join(', ')} of ${n.length > 1 ? 'the same ' : 'the '}${{ person: 'person', set: 'location', vehicle: 'vehicle', prop: 'object' }[kindOf(x.d)]} "${x.tag}".`); } });

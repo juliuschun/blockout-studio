@@ -2,6 +2,7 @@
 import { THREE, hash, rad, sub, len } from './math.js';
 import { geometry } from './props.js';
 import { BAKE_RATE } from './tracks.js';
+import { bakeWrecks, wreckKey } from './wreck.js';
 
 export const STRENGTH = { weak: 2, medium: 5, strong: 10 };   // 물체에 더해지는 속도(m/s). 무게와 상관없이 같은 느낌이 난다.
 const SUB = 2, DT = 1 / (BAKE_RATE * SUB);
@@ -10,7 +11,7 @@ const xyz = v => ({ x: v[0], y: v[1], z: v[2] });
 
 /** 물리에 영향을 주는 것만 모은 지문. 카메라를 바꿔도 다시 계산하지 않는다. */
 export function fingerprint(film) {
-  return hash(JSON.stringify([film.duration, film.ground, film.events, film.actors.map(a => [a.id, a.pos, a.yaw, a.scale, a.keys, a.ease, a.reverse, a.physics, a.def.parts?.filter(p => p.shape !== 'light').map(p => [p.shape, p.pos, p.size, p.rot, p.points, p.collide]), a.def.kind, a.def.height, a.def.mass, a.def.fixed])]));
+  return hash(JSON.stringify([film.duration, film.ground, film.events, film.actors.map(a => [a.id, a.pos, a.yaw, a.scale, a.keys, a.ease, a.reverse, a.physics, a.def.parts?.filter(p => p.shape !== 'light').map(p => [p.shape, p.pos, p.size, p.rot, p.points, p.collide]), a.def.kind, a.def.height, a.def.mass, a.def.fixed]), ...wreckKey(film)]));
 }
 
 function direction(e, film, target, t) {
@@ -23,7 +24,8 @@ function direction(e, film, target, t) {
   const l = len(v) || 1; return v.map(x => x / l);
 }
 
-export async function bake(film) {
+export async function bake(film) { return { ...(film.actors.some(a => a.physics) ? await bakeBodies(film) : {}), ...(film.wrecks.length ? await bakeWrecks(film) : {}) }; }
+async function bakeBodies(film) {
   const R = (await import('../vendor/rapier.js')).default;
   await R.init();
   const world = new R.World({ x: 0, y: film.gravity ?? -9.81, z: 0 }); world.timestep = DT;

@@ -162,6 +162,13 @@ class Athletes(Base):
         self.s.commit([op('joints', [dict(t=0, **{'as': 'run'}), dict(t=1, crouch=.5, armL=[90, 10, 20])]), op('actions', [dict(do='jump', t=1, height=.9, hang=.4), dict(do='reach', t=1, until=2, at='orb', hand='r')]), op('ball', [dict(t=0, by='star', at=[.4, 1, .3], go='bounce'), dict(t=2, at=[3, 3, 0])], 'orb')], 'c')
         bad(op('joints', [dict(t=0, **{'as': 'fly'})])); bad(op('joints', [dict(t=1), dict(t=1)])); bad(op('ball', [dict(t=0, by='ghost', at=[0, 1, 0])], 'orb')); bad(op('ball', [dict(t=0)], 'orb')); bad(op('motions', [dict(t=0, use='run')]))
 
+class Details(Base):
+    def test_details(self):
+        P = 'scene/chase/details'; who = 'red'; one = dict(t=1, end=2, of=who, part='hands', text='both hands on the rail', note='난간을 잡는다', hide='arms')
+        self.s.commit([dict(op='set', path=P + '/b', value=dict(one, t=1.5)), dict(op='set', path=P + '/a', value=one), dict(op='set', path=P + '/c', value=dict(t=0, end=9, text='Dust.', part='light'))], 'a'); self.assertEqual([d['id'] for d in self.s.load('scene/chase')['details']], ['c', 'a', 'b'])
+        for x in (dict(end=.5), dict(of='ghost'), dict(part='x'), dict(hide='legs'), dict(of=None), dict(t=None), dict(text='x' * 601)):
+            with self.subTest(x), self.assertRaises(Refused): self.s.commit([dict(op='set', path=P + '/z', value={**one, **x})], 'b')
+
 class Takes(Base):
     """AI 영상. 가짜 힉스필드(tests/fake_higgsfield.py)로 시험하므로 크레딧이 들지 않는다."""
     def setUp(self):
@@ -214,6 +221,12 @@ class Takes(Base):
         finally: del editors.ALL['plain']
 
 class Flyers(Base):
+    def test_wrecks_and_effects_switch(self):
+        P = 'scene/chase/'; op = lambda k, v: dict(op='set', path=P + k, value=v); rock = dict(id='cliff', pos=[0, 20, 0], parts=[dict(shape='rock', size=[12, 40, 12])]); w = dict(id='w1', t=1, of='cliff', at=[6, 20, 0], cut=[10, 30], power=40, tip=[1, 0, 50])
+        self.s.commit([op('actors/cliff', rock), op('wrecks', [w, dict(id='w2', t=2, float=dict(count=9, at=[0, 9, 0], **{'from': 2, 'to': 8}, size=[.2, 1]), kicks=[dict(t=2.5, at=[0, 9, 0], power=20)])]), dict(op='set', path='film/effects', value='off')], 'a')
+        self.assertEqual(len(self.s.load('scene/chase')['wrecks']), 2); self.assertEqual(self.s.load('film')['effects'], 'off')
+        for o in [op('wrecks', [{**w, 'of': 'ghost'}]), op('wrecks', [{**w, 'cut': [30, 10]}]), op('wrecks', [w, {**w, 'id': 'w3'}]), op('wrecks', [{**w, 'pieces': 9999}]), op('wrecks', [{'id': 'x', 't': 1, 'float': {'count': 5}}]), dict(op='set', path='film/effects', value='x')]:
+            with self.subTest(o): self.assertRaises(Refused, self.s.commit, [o], 'b')
     def test_course_flight_and_effects(self):
         P = 'scene/chase/'; op = lambda k, v: dict(op='set', path=P + k, value=v); bad = lambda *o: self.assertRaises(Refused, self.s.commit, list(o), 'b')
         self.s.commit([dict(op='set', path='asset/wing', value=dict(kind='person', name='나는 사람', body='flyer', plain='#12a5a6')), dict(op='set', path=P + 'actors/wing', value=dict(id='wing', asset='wing', pos=[0, 5, 0]))], 'a')

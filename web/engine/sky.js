@@ -6,13 +6,19 @@ const h3 = (x, y, z) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 6682652
 export function noise3(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = smooth(x - i), v = smooth(y - j), w = smooth(z - k), q = (a, b, c) => h3(i + a, j + b, k + c); return lerp(lerp(lerp(q(0, 0, 0), q(1, 0, 0), u), lerp(q(0, 1, 0), q(1, 1, 0), u), v), lerp(lerp(q(0, 0, 1), q(1, 0, 1), u), lerp(q(0, 1, 1), q(1, 1, 1), u), v), w); }
 const merge = list => { let n = 0; for (const g of list) n += g.attributes.position.count; const p = new Float32Array(n * 3), m = new Float32Array(n * 3); let a = 0; for (const g of list) { p.set(g.attributes.position.array, a); m.set(g.attributes.normal.array, a); a += g.attributes.position.count * 3; g.dispose(); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.BufferAttribute(m, 3)); return o; };
 
-/** 바위기둥: 층이 지고 깎인 면. size [폭, 높이, 깊이], 가운데가 중심. */
-export function rock({ size: [w, h, d], seed = 1, taper = .6, rough = .3 }) {
-  const rows = Math.round(clamp(h / 5.5, 8, 50)), cols = Math.round(clamp(w / 1.7, 20, 44)), g = new THREE.CylinderGeometry(1, 1, 1, cols, rows), p = g.attributes.position, q = V();
+export const rockRows = ({ size }) => Math.round(clamp(size[1] / 5.5, 8, 50));
+/** 바위기둥의 굵기. u는 높이 0~1, a는 방위(라디안). 부서질 때도 같은 모양으로 자른다. */
+export const rockRadius = ({ size: [, h], seed = 1, taper = .6, rough = .3 }) => (u, a) => {
+  const c = Math.cos(a), s = Math.sin(a), step = Math.floor(u * h / 16 + noise3(c + seed, s, 3) * 1.4), shelf = (h3(step, seed, 7) - .5) * .2;
+  return lerp(1, taper, u ** 1.3) + shelf + (noise3(c * 2.1 + seed * 9, u * h / 26, s * 2.1) - .5) * rough * 2 + (noise3(c * 5 + seed, u * h / 9, s * 5) - .5) * rough * .55 + .22 * Math.max(0, .1 - u) / .1;
+};
+/** 바위기둥: 층이 지고 깎인 면. size [폭, 높이, 깊이], 가운데가 중심. cut: [아래, 위] 단만 잘라 낸다(부서진 그루터기와 덩어리). */
+export function rock({ size: [w, h, d], seed = 1, taper = .6, rough = .3, cut }) {
+  const all = rockRows({ size: [w, h] }), [lo, hi] = cut ?? [0, all], rows = hi - lo, cols = Math.round(clamp(w / 1.7, 20, 44)), g = new THREE.CylinderGeometry(1, 1, 1, cols, rows), p = g.attributes.position, q = V(), R = rockRadius({ size: [w, h], seed, taper, rough });
   for (let i = 0; i < p.count; i++) {
-    q.fromBufferAttribute(p, i); const u = q.y + .5, r0 = Math.hypot(q.x, q.z), a = Math.atan2(q.z, q.x), c = Math.cos(a), s = Math.sin(a), step = Math.floor(u * h / 16 + noise3(c + seed, s, 3) * 1.4), shelf = (h3(step, seed, 7) - .5) * .2;
-    const r = r0 * (lerp(1, taper, u ** 1.3) + shelf + (noise3(c * 2.1 + seed * 9, u * h / 26, s * 2.1) - .5) * rough * 2 + (noise3(c * 5 + seed, u * h / 9, s * 5) - .5) * rough * .55 + .22 * Math.max(0, .1 - u) / .1);
-    p.setXYZ(i, c * r * w / 2, q.y * h + (r0 < .5 ? h * .02 : 0) + (u > .98 ? (noise3(c * 2 + seed, s * 2, 5) - .5) * w * .5 : 0), s * r * d / 2);
+    q.fromBufferAttribute(p, i); const v = q.y + .5; if (cut) q.y = (lo + v * rows) / all - .5; const u = q.y + .5, r0 = Math.hypot(q.x, q.z), a = Math.atan2(q.z, q.x), c = Math.cos(a), s = Math.sin(a), r = r0 * R(u, a);
+    const torn = cut && (v < .001 && lo > 0 || v > .999 && hi < all) ? (noise3(c * r0 * 3 + seed, s * r0 * 3, 11 + (v > .5 ? hi : lo)) - .5) * w * .4 : 0; // 부러진 면은 들쭉날쭉하다
+    p.setXYZ(i, c * r * w / 2, q.y * h + torn + (r0 < .5 && !torn ? h * .02 : 0) + (u > .98 ? (noise3(c * 2 + seed, s * 2, 5) - .5) * w * .5 : 0), s * r * d / 2);
   }
   const o = g.toNonIndexed(), q3 = o.attributes.position, col = new Float32Array(q3.count * 3); o.computeVertexNormals();
   for (let i = 0; i < q3.count; i += 3) { const y = (q3.getY(i) + q3.getY(i + 1) + q3.getY(i + 2)) / 3, a = Math.atan2(q3.getZ(i), q3.getX(i)), k = clamp(.8 + .34 * noise3(seed, (y + h) / 4.6 + Math.sin(a * 2 + seed), 1) + .1 * h3(i, seed, 3) - .3 * smooth((9 - (y + h / 2)) / 9), .45, 1.2); const top = o.attributes.normal.getY(i) > .45 && y > h * .44; for (let j = 0; j < 3; j++) { col.set(top ? [.95, .95, .95] : [k, k * (.97 + .03 * k), k * (1.05 - .05 * k)], (i + j) * 3); if (top) { const m = o.attributes.normal; q.set(m.getX(i + j) * .25, 1, m.getZ(i + j) * .25).normalize(); m.setXYZ(i + j, q.x, q.y, q.z); } } } // 지층의 띠, 물에 젖은 밑동, 평평한 꼭대기
@@ -20,11 +26,12 @@ export function rock({ size: [w, h, d], seed = 1, taper = .6, rough = .3 }) {
 }
 export const rockMaterial = color => new THREE.MeshLambertMaterial({ color, vertexColors: true });
 /** 부서진 고리 유적. size [지름, 지름, 두께], gap은 빠진 조각의 비율. */
-export function ruin({ size: [w, h, d], seed = 1, gap = .16 }) {
+export function ruinBlocks({ size: [w, h, d], seed = 1, gap = .16 }) {
   const n = 34, r = random(seed), out = [];
-  for (let i = 0; i < n; i++) { if (r() < gap) continue; const a = i / n * Math.PI * 2, g = new THREE.BoxGeometry(w * .085 * (.85 + r() * .3), Math.PI * w / n * 1.02, d * (.85 + r() * .3)); g.translate(w * .46, 0, 0).rotateZ(a); out.push(g.toNonIndexed()); }
-  const g = merge(out); g.scale(1, h / w, 1); return g;
+  for (let i = 0; i < n; i++) { if (r() < gap) continue; const a = i / n * Math.PI * 2, g = new THREE.BoxGeometry(w * .085 * (.85 + r() * .3), Math.PI * w / n * 1.02, d * (.85 + r() * .3)); g.translate(w * .46, 0, 0).rotateZ(a); out.push(g.toNonIndexed().scale(1, h / w, 1)); }
+  return out;
 }
+export const ruin = part => merge(ruinBlocks(part));
 /** 구름바다: 큰 덩어리마다 작은 덩어리를 둘러 붙여 뭉게구름을 만든다. holes: [[x, z, 반지름], …] (이 도형 기준). fine은 공의 촘촘함. */
 export function clouds({ size: [w, h, d], seed = 1, count = 400, puff = 60, holes = [], fine = 3, color = '#fff2e4', shade = '#a98bb0' }) {
   const r = random(seed), list = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), g = new THREE.IcosahedronGeometry(1, fine), p = g.attributes.position, nn = g.attributes.normal, q = V();
@@ -86,6 +93,9 @@ void main(){ vec3 e = cameraPosition - w; float l = length(e); e /= l; vec2 p = 
 }
 
 // ── 순간 효과. { id, type, t, at: [x,y,z] 또는 배우 id, dir, size, life, color, shake }
+/** 끄면 사라지는 것: 불빛, 고리, 연기, 빛 탄. 물기둥, 돌조각, 구름 구멍, 흔들림은 움직임이라 남는다. */
+const GLOW = ['step', 'shock', 'flash', 'puff', 'bolt', 'white'];
+export const plainFx = list => list.flatMap(x => !GLOW.includes(x.type) ? [x] : x.shake ? [{ ...x, type: 'quake' }] : []);
 export const FX = ['step', 'shock', 'flash', 'splash', 'debris', 'puff', 'bolt', 'white', 'part'];
 const LIFE = { step: .55, shock: .7, flash: .16, splash: 1.5, debris: 2, puff: 1, bolt: .4, white: .4, part: 3 };
 const glass = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, ...o });
@@ -98,6 +108,7 @@ export function buildFx(f, list) {
     const g = new THREE.Group(), life = x.life ?? LIFE[x.type], size = x.size ?? 4, r = random((x.seed ?? 0) + x.id.length * 7 + x.id.charCodeAt(x.id.length - 1)), c = x.color ?? '#ffffff', add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.raycast = () => {}; g.add(m); return m; };
     const spot = t => { const p = V(...(typeof x.at === 'string' ? f.target(x.at, x.follow ? t : x.t) : x.at)); return x.ride ? p.add(V(...f.target(x.ride, t))).sub(V(...f.target(x.ride, x.t))) : p; }; let draw = () => {}, dir = V(...(x.dir ?? [0, 1, 0])).normalize(); g.userData.actor = null; g.userData.fx = true; g.visible = false; S.add(g);
     const turn = () => g.quaternion.setFromUnitVectors(V(0, 0, 1), dir);
+    if (x.type === 'quake') { all.push({ x, g, life, draw, spot }); continue; } // 그림 없이 흔들기만
     if (x.type === 'step') { // 허공을 딛는 자리: 육각 결정판
       const rs = [[.0, .34, 6], [.5, .56, 6], [.72, 1, 48]].map(([a, b, n], i) => add(ringGeo(Math.max(a, .001), b, n), glass(i ? c : '#ffffff', { opacity: 1 }))); turn();
       draw = u => { rs.forEach((m, i) => { m.scale.setScalar(size * (.35 + .65 * (1 - (1 - u) ** 4)) * (1 + i * u * .9)); m.rotation.z = (i % 2 ? 1 : -1) * u * 1.4; m.material.opacity = (1 - u) ** 1.6 * [.55, .95, .6][i]; }); };

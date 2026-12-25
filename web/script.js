@@ -9,7 +9,7 @@ import { pieces, spot } from './sound.js';
 import { tagOf } from './refs.js';
 
 const lines = () => S.film.lines ?? [], r2 = v => +v.toFixed(2);
-/** 이 컷에서 나오는 대사와 연기. 여러 컷에 걸치면 가운데가 있는 컷의 것이다. from, to는 컷의 처음부터 잰 초. */
+/** 이 컷(또는 { start, end } 구간)에서 나오는 대사와 연기. 여러 컷에 걸치면 가운데가 있는 컷의 것이다. from, to는 컷의 처음부터 잰 초. */
 export function linesIn(sceneId, shot) {
   const P = pieces(sceneId, shot.start, shot.end);
   return lines().flatMap(l => { const m = (l.t + l.end) / 2, p = P.find(p => m >= p.T && m < p.T + p.len); return p ? [{ l, from: r2(Math.max(0, l.t - p.T + p.out)), to: r2(Math.min(shot.end - shot.start, l.end - p.T + p.out)) }] : []; });

@@ -104,6 +104,15 @@ export function optics(gl, film, shot, a = shot.start, b = shot.end) {
   const d = p.focus, H = p.lens ** 2 / (p.fstop * .03) / 1000, width = d < H ? 2 * d * d * H / (H * H - d * d) : Infinity; out.push(`f/${r(p.fstop)}, ${width < d * .35 ? 'shallow depth of field with a soft background' : width < d * 2 ? 'moderate depth of field' : 'deep focus'}`);
   return out.join(', ');
 }
+/** 긴 컷에서 카메라가 차례로 보여 주는 인물과 탈것 [{ from, to, who }]. 화면에서 가장 눈에 띄는 것을 0.7초쯤마다 본다. */
+export function cast(gl, film, shot, a, b) {
+  a = Math.max(a, shot.start); b = Math.min(b, shot.end); const n = clamp(Math.round((b - a) / .7), 2, 24), out = [];
+  for (let i = 0; i < n; i++) {
+    const { who, also } = shown(gl, film, shot, a + (b - a) * (i + .5) / n), w = also?.who ?? who, from = a + (b - a) * i / n, to = a + (b - a) * (i + 1) / n, last = out.at(-1);
+    if (w.length && w.every(x => x.def.kind !== 'prop')) last && last.to === from && last.who.map(x => x.id).join() === w.map(x => x.id).join() ? last.to = to : out.push({ from, to, who: w });
+  }
+  return out.filter(x => x.to - x.from > 1);
+}
 /** 참고 영상을 못 받는 모델에게 줄 글. 시각마다 카메라가 어디 있고 대상이 화면 어디에 얼마나 크게 보이는지. 시각은 zero부터 잰 초. */
 export function beats(gl, film, shot, a, b, zero = a) {
   a = Math.max(a, shot.start); b = Math.min(b, shot.end) - 1 / film.fps; const n = clamp(Math.ceil((b - a) / 1.2) + 1, 2, 5), aspect = film.width / film.height, r = v => +v.toFixed(1);

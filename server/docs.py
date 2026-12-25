@@ -230,7 +230,7 @@ def apply(doc, rest, kind, value, path):
         k = find(node, key, path)
         if isinstance(node, dict) and k not in node:
             if kind == 'remove': return
-            node[k] = [] if k in ('actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'looks') else {}
+            node[k] = [] if k in ('actors', 'events', 'keys', 'actions', 'items', 'takes', 'clips', 'over', 'sound', 'lines', 'details', 'looks') else {}
         node = node[k]
     key = rest[-1]; k = None if key == '+' and isinstance(node, list) else find(node, key, path, append=kind == 'set')
     if kind == 'remove': node.pop(k, None) if isinstance(node, dict) else node.pop(k); return
@@ -246,6 +246,7 @@ def tidy(doc):
     if not isinstance(doc, dict): return
     try:
         if isinstance(doc.get('lines'), list): doc['lines'].sort(key=lambda x: x['t'])
+        if isinstance(doc.get('details'), list): doc['details'].sort(key=lambda x: (x['t'], x['end']))
         if isinstance(doc.get('shots'), list): doc['shots'].sort(key=lambda s: s['end'])
         for a in (doc.get('actors') or []) + (doc.get('items') or []):
             for k in ('keys', 'actions'):

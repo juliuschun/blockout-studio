@@ -99,11 +99,13 @@
 | 작품 목록과 새 작품 | `web/films.js` |
 | 소리와 원본 영상 | `web/sound.js`(재생, 타임라인), `server/media.py`(가져오기, 내보낼 때 섞기) |
 | 화면에 실제로 보이는 대상 세기 | `web/engine/seen.js` |
+| 디테일 기록(블로킹 대신 글로 적는 손, 자세, 소품) | `web/details.js`. 씬의 `details` |
 | AI 영상(견적, 만들기, 받기, 비교) | `web/takes.js`, `server/takes.py`. 모델 목록은 두 파일에 함께 적는다. 시험은 `tests/fake_higgsfield.py`로 해서 크레딧이 들지 않는다. 카메라 값을 글로 바꾸는 곳은 `web/engine/camera.js`의 `optics`, `beats` |
 | 참고 이미지 칸, 이름표, `@Image1` 같은 문법 | `web/refs.js`. 칸 이름은 `server/check.py`의 `SLOTS`와 함께 |
 | 운동선수 몸과 공 | `web/engine/athlete.js`, `web/engine/ball.js`. 배우의 `joints`, `ball`. 견본은 `films/sunset-court` |
 | 하늘을 나는 인물, 구름·바위·물, 순간 효과 | `web/engine/flyer.js`(몸과 자세), `web/engine/flight.js`(나는 길 `course`, `fly`), `web/engine/sky.js`(무대와 `fx`). |
 | 가까운 격투(닿는 순간 맞추기, 짧은 멈춤, 충돌 표시) | `web/engine/duel.js`. 씬의 `hits`. |
+| 바위 부수기, 빛과 연기 효과 끄고 켜기 | `web/engine/wreck.js` |
 | 바깥 3D 모델(GLB) | 파일은 `library/models/`(git에 안 들어감), 크기 재기와 검사는 `server/model.py`, 그리기는 `web/engine/model.js` |
 | 실제 사람 동작 | 자료는 `library/motions/`(CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, NSF EIA-0196217 지원. 연구와 상업용 모두 자유롭게 쓸 수 있음), BVH 변환은 `server/motion.py`, 재생은 `web/engine/motion.js`, 화면은 `web/motions.js` |
 | 카메라 워크 모음 | 값은 `library/moves/`, 바꾸는 계산은 `web/moves.js` |
@@ -131,7 +133,7 @@
 - AI에게 보내면 말, 추린 장면 값, 그림 한 장이 고른 AI(Claude 또는 Codex)로 전달되고 본인 계정 사용량이 듭니다. 녹음 파일은 보내지 않습니다.
 - 편집본의 그림 줄에는 아직 바깥 영상 파일을 넣을 수 없습니다. 컷은 모두 이 도구의 씬에서 옵니다.
 - 물리는 한 번 계산해 `films/작품/.bake`에 저장합니다. 물리에 관계된 값이 바뀔 때만 다시 계산합니다.
-- Higgsfield 자동 호출은 아직 없습니다. 오른쪽 위 `내보내기`의 컷별 자료 묶음을 직접 올립니다.
+- `AI 영상`(G)은 로그인된 힉스필드 CLI로 Kling만 부릅니다. 늘 값을 먼저 보여 주고, 버튼을 눌러야 만듭니다. 다른 영상 모델에는 `내보내기`의 컷별 자료 묶음을 직접 올립니다.
 - 포함된 라이브러리: Three.js 0.188(MIT), Rapier 0.21(Apache-2.0). 조건은 `web/vendor`에 있습니다. 원본 Previz Dashboard의 3D 엔진과 화면 코드는 쓰지 않았습니다. Claude·Codex 호출 방식은 통합 버전의 `editors.py`를 참고해 새로 썼고, `자세하게`의 줄무늬 인물 모양은 원본의 표현을 따랐습니다.
 
 ## 라이선스

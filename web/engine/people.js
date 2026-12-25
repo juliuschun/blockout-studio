@@ -89,7 +89,7 @@ export function buildPerson(asset, color, figures) {
   });
   const bones = [root, spine, neck, ...side.flatMap(j => [j.thigh, j.shin, j.shoe]), ...side.flatMap(j => [j.arm, j.fore])], leg = thighL + shinL + foot, Q = new THREE.Quaternion(), L = new THREE.Quaternion(), E = new THREE.Euler();
   const reach = (th, kn) => thighL * Math.cos(rad(th)) + shinL * Math.cos(rad(th + kn)) + foot;
-  return { group: g, height: H, pose(p, m) {
+  return { group: g, height: H, arms: side.map(j => j.arm), pose(p, m) {
     // 속도에 맞춰 걷기에서 달리기로 자연스럽게 넘어간다. 앉거나 누운 자세에는 섞지 않는다.
     const v = m.speed, free = p.hip === null ? 1 : 0, w = smooth(v / .7) * free, run = smooth((v - 2) / 2.2);
     const th = [0, 1], kn = [0, 1], sh = [0, 1], el = [0, 1];

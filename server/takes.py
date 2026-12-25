@@ -252,7 +252,7 @@ class Takes:
 
     def revise(self, which, body, wish, id=None, lang='ko'):
         """감독의 말대로 프롬프트를 고친다. 앞서 만든 영상이 있으면 그 장면들도 함께 보여 준다. 저장하거나 만들지는 않는다."""
-        wish = str(wish or '').strip()[:2000]
+        wish = str(wish or '').strip()[:4000]
         if not wish: raise Refused('무엇을 고칠지 적어 주세요')
         if not which: raise Refused('AI가 아직 연결되지 않았습니다')
         t = self.get(id) if id else None

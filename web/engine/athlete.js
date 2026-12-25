@@ -163,7 +163,7 @@ export function buildAthlete(asset, tint, figures) {
       const th = add1(part(taper(.014 * k, .011 * k, .055 * k), skin, false), j.hand); th.position.set(.01 * k, .035 * k, -j.s * .04 * k); th.rotation.x = -j.s * .9;
     }
   }
-  const rig = { group: g, height: H, athlete: true, pose() {} };
+  const rig = { group: g, height: H, athlete: true, arms: L.flatMap(j => [j.arm, j.fore, j.hand, j.wrist]), pose() {} };
 
   /** 장면이 만들어질 때 한 번. 점프, 자세, 발자국을 미리 계산한다. */
   rig.plan = (a, dur) => { a.air = jumps(a); a.joint = jointTrack(a.joints); a.feet = footsteps(a, dur, a.joint, a.air); a.reaches = (a.actions ?? []).filter(x => x.do === 'reach'); };
